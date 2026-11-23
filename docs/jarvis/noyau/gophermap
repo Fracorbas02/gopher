@@ -1,0 +1,19 @@
+!Noyau technique
+
+Le cœur de Jarvis : architecture, boucle agent et client LLM, gestion du contexte, sécurité, modèles/GPU, bench, tests et référence des fichiers.
+0Architecture détaillée	/docs/jarvis/noyau/architecture.txt
+
+0Agent (boucle tool-calling) et client LLM	/docs/jarvis/noyau/agent-llm.txt
+
+0Gestion du contexte et compactage	/docs/jarvis/noyau/contexte-compactage.txt
+
+0Sécurité et garde-fous	/docs/jarvis/noyau/securite-garde-fous.txt
+
+0Modèles GGUF locaux et GPU	/docs/jarvis/noyau/modeles-gpu.txt
+
+0Benchmark et tests	/docs/jarvis/noyau/bench-tests.txt
+
+0Référence des fichiers et de l'état	/docs/jarvis/noyau/reference-fichiers.txt
+
+1Retour : Jarvis	/docs/jarvis
+.

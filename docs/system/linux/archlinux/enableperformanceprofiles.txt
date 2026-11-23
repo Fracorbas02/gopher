@@ -35,6 +35,8 @@ dernier soit bien démarré à chaque fois que l'on démarre notre machine :
 
 
 Une fois cela fait, on redémarre notre PC et pouf, on a les profils de
-performance qui apparaissent dans l'onglet en haut à droite : <img
-src="/img/system/linux/Arch/EnablePowerModes.png"
-alt="ArchEnablePowerModes.png" width="410" height="395"/>
+performance qui apparaissent dans l'onglet en haut à droite :
+
+------------------------------------------------------------------------
+Images associées (accessibles depuis le menu gopher) :
+  - /docs/system/linux/archlinux/images/enableperformanceprofiles/enablepowermodes.png : ArchEnablePowerModes.png

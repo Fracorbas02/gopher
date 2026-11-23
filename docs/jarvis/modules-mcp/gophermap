@@ -1,0 +1,9 @@
+!Modules MCP
+
+Les 19 serveurs MCP de Jarvis, outil par outil, avec leurs garde-fous : diagnostic système/réseau, veille sécurité (CVE/KEV/EPSS/GHSA/exploitdb) et web.
+0Serveurs MCP — système, réseau, fichiers, utilitaires	/docs/jarvis/modules-mcp/systeme-reseau-fichiers.txt
+
+0Serveurs MCP — veille sécurité et web	/docs/jarvis/modules-mcp/veille-securite-web.txt
+
+1Retour : Jarvis	/docs/jarvis
+.

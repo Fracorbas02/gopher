@@ -1,0 +1,9 @@
+!Interfaces
+
+Les interfaces de Jarvis : REPL terminal (CLI/TUI) et application GTK4/libadwaita, dont le rendu Markdown.
+0Application GTK4 / libadwaita (jarvis-app)	/docs/jarvis/interfaces/app-gtk.txt
+
+0Rendu Markdown dans l'app GTK	/docs/jarvis/interfaces/rendu-markdown.txt
+
+1Retour : Jarvis	/docs/jarvis
+.

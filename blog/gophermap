@@ -2,6 +2,8 @@
 
 Mes articles : Linux, réseaux, sécu et homelab.
 
+02026-10-08 - L'IA en 2026, quel intérêt ?	/blog/currentaisituation.txt
+
 02026-10-01 - find : au-delà de la recherche de fichiers, le couteau suisse du filesystem	/blog/maitrisercommandefind.txt
 
 02026-09-30 - Bastodoc migre sur mon VPS : rsync, rrsync et les pièges du cloud-init	/blog/migration-deploy-vps-ovh-rsync.txt

@@ -1,0 +1,124 @@
+==========================================
+Application GTK4 / libadwaita (jarvis-app)
+==========================================
+
+Tags : jarvis, gtk4, libadwaita, pygobject, ui, webkit, markdown
+
+
+APPLICATION GTK4 / LIBADWAITA (JARVIS-APP)
+==========================================
+
+
+    --- code sh ---
+    uv run jarvis-app                 # fenêtre native GTK4 (PyGObject + libadwaita)
+    uv run jarvis-app --config /chemin/config.toml
+
+
+L'UI ne touche à rien d'autre que la partie graphique : le cœur LLM +
+MCP + voix + sessions est réutilisé tel quel. Toute la logique async vit
+dans gtk/backend.py (GtkBackend) : une boucle asyncio dans un thread
+dédié, les événements remontent au thread GTK via une queue +
+GLib.idle_add. L'agent tourne avec les mêmes outils internes
+(jarvis__compact, jarvis__voice_tone).
+
+Installation des dépendances système et piège du venv uv
+(--system-site-packages) : voir Installation.
+
+
+Accueil
+-------
+
+Un seul gros bouton micro « Parler à Jarvis » :
+
+- si aucun llama-server ne répond → il en démarre un avec le GGUF choisi
+  (sélecteur dans le popover statut, --ctx-size réglable) puis ouvre la
+  conversation ;
+- sinon il ouvre directement la conversation.
+
+Le prompt texte est dans le menu (Ctrl+P), avec les conversations
+(Ctrl+O) et la lecture TTS.
+
+
+Conversation
+------------
+
+- Sidebar repliable (bouton toggle en haut à gauche,
+  Adw.OverlaySplitView) : conversations passées (titre + date + nb
+  messages), clic = reprise, conversation active surlignée, bouton +
+  pour une nouvelle.
+- Barre d'actions en haut (dans le header) : Nouvelle (Ctrl+N) et Reset
+  contexte (cible LLM / STT / TTS) — redémarre le serveur géré par
+  Jarvis avec le même GGUF (jamais un serveur externe) pour repartir sur
+  un contexte vierge.
+- Zone d'échange centrée, barre du bas : bouton micro (STT local :
+  record VAD → transcribe → tour LLM) + champ texte + envoyer.
+- Réponses en streaming rendues en Markdown 100 % :
+  - par défaut widgets GTK natifs (parseur CommonMark+GFM maison,
+    gtk/markdown.py) : titres, gras/italique/code/~~barré~~, liens
+    cliquables, images, listes puces/numérotées/à tâches, citations,
+    tableaux, blocs  ` , footnotes, séparateurs — re-rendu à chaque
+    fragment ;
+  - avec JARVIS_WEBKIT=1 et WebKitGTK 6.0 installé : HTML complet
+    (markdown-it-py) dans une WebView, repli automatique sur le rendu
+    natif si WebKit échoue.
+  - Raisonnement repliable et appels d'outils dépliables avec résultat,
+    en lignes ✓/✗ + durée.
+- Copie/sélection : les réponses assistant sont sélectionnables et
+  copiables (tableaux Markdown compacts inclus).
+
+
+Header : statut, contexte, notifications
+----------------------------------------
+
+- Popover de statut serveur (icône réseau) : en ligne / géré / hors
+  ligne, modèle servi, usage réel du contexte (GET /slots), start/stop
+  du serveur géré.
+- Barre d'usage du contexte en live : used/n_ctx tokens (LevelBar),
+  rafraîchie à chaque poll de statut via GET /slots.
+- Notifications en cloche : plus de toasts en bas de fenêtre — une
+  cloche dans le header avec badge compteur, clic = popover listant les
+  notifications + « Tout effacer ».
+
+
+Réglages (vrai onglet)
+----------------------
+
+- Thème : système / sombre / clair.
+- GPU utilisé par les serveurs locaux (persisté dans
+  ~/.config/jarvis/gpu.json) — voir Modèles et GPU.
+- Taille de contexte (--ctx-size) du serveur géré.
+- Liste des outils MCP chargés (groupés par serveur).
+- Micro utilisé (arecord -L / sources PipeWire pactl, persisté dans
+  ~/.config/jarvis/ui.json).
+- TTS : activer la lecture des réponses, choisir API Mistral vs local,
+  voix/modèle (liste rafraîchie via GET /v1/models et /v1/audio/voices).
+- Voix API Mistral : champ masqué pour la clé →
+  ~/.config/jarvis/mistral.json (chmod 0600).
+- Autorisations système : statut de l'autorisation micro via le portail
+  XDG, test du micro + ouverture des réglages Confidentialité GNOME.
+
+Premier lancement : une boîte de dialogue demande l'autorisation micro —
+le bouton « Autoriser » fait un test d'enregistrement réel de 0,5 s qui
+déclenche la demande système GNOME ; le dialogue ne se remontre plus
+ensuite (flag mic_permission_asked dans ui.json).
+
+
+Raccourcis
+----------
+
+| Raccourci | Action |
+|---|---|
+| `Ctrl+P` | Prompt texte |
+| `Ctrl+O` | Conversations (sessions) |
+| `Ctrl+N` | Nouvelle conversation |
+| `Ctrl+Q` | Quitter |
+| `Alt+Home` | Accueil |
+
+
+Tests du pont GTK (sans GTK ni LLM réel)
+----------------------------------------
+
+
+    --- code sh ---
+    python3 tests/test_gtk_backend.py          # flux d'événements, sessions, réglages (mock LLM + MCP echo)
+    python3 tests/test_gtk_app_structure.py    # structure de la fenêtre (stub gi)

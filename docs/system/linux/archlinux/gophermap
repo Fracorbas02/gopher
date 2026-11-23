@@ -8,6 +8,7 @@ I  [image] vmwarePackage.png	/docs/system/linux/archlinux/images/installvmware/v
 I  [image] ArchGnomeNetworkNotAvailable.png	/docs/system/linux/archlinux/images/connexionwificli/archgnomenetworknotavailable.png
 
 0EnablePerformanceProfiles	/docs/system/linux/archlinux/enableperformanceprofiles.txt
+I  [image] ArchEnablePowerModes.png	/docs/system/linux/archlinux/images/enableperformanceprofiles/enablepowermodes.png
 
 0InstallGophie	/docs/system/linux/archlinux/installgophie.txt
 I  [image] HowToUseGophie.png	/docs/system/linux/archlinux/images/installgophie/howtousegophie.png

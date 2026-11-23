@@ -1,0 +1,11 @@
+!Voix
+
+STT local (whisper.cpp / Voxtral Realtime), TTS local (llama.cpp), TTS cloud API Mistral (Voxtral) et tags d'émotion.
+0Voix locale — STT et TTS	/docs/jarvis/voix/stt-tts-local.txt
+
+0TTS cloud — API Mistral (Voxtral)	/docs/jarvis/voix/tts-api-mistral.txt
+
+0Émotions dans la voix — tags Voxtral 3	/docs/jarvis/voix/emotions-tts.txt
+
+1Retour : Jarvis	/docs/jarvis
+.

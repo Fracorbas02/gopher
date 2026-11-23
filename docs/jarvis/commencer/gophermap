@@ -1,0 +1,13 @@
+!Commencer
+
+Installer Jarvis, le configurer et lancer ta première conversation (CLI ou app GTK4).
+0Démarrage rapide — installer et utiliser Jarvis	/docs/jarvis/commencer/demarrage-rapide.txt
+
+0Installation et lancement	/docs/jarvis/commencer/installation.txt
+
+0Configuration — config.toml	/docs/jarvis/commencer/configuration.txt
+
+0CLI (REPL) — commandes et sessions	/docs/jarvis/commencer/cli-tui.txt
+
+1Retour : Jarvis	/docs/jarvis
+.

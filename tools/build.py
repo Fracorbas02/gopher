@@ -137,6 +137,27 @@ def title_from(md_path, meta):
 
 IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)[^)]*\)")
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)[^)]*\)")
+HTML_IMG_RE = re.compile(r"<img\b[^>]*>", re.I | re.S)
+IMG_ATTR_SRC = re.compile(r"""src\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+IMG_ATTR_ALT = re.compile(r"""alt\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+
+
+def html_img_to_md(body):
+    """Convertit les balises <img src="..."> en images markdown ![alt](src),
+    en ignorant les blocs de code (```...```)."""
+    parts = re.split(r"(```.*?```)", body, flags=re.S)
+    for i in range(0, len(parts), 2):  # segments hors blocs de code
+        def repl(m):
+            tag = m.group(0)
+            sm = IMG_ATTR_SRC.search(tag)
+            if not sm:
+                return tag
+            src = htmlmod.unescape(sm.group(1) or sm.group(2))
+            am = IMG_ATTR_ALT.search(tag)
+            alt = htmlmod.unescape(am.group(1) or am.group(2)) if am else ""
+            return "![{}]({})".format(alt, src)
+        parts[i] = HTML_IMG_RE.sub(repl, parts[i])
+    return "".join(parts)
 ADMON_LABELS = {"tip": "ASTUCE", "warning": "ATTENTION", "note": "NOTE", "info": "INFO", "danger": "DANGER", "caution": "ATTENTION"}
 
 
@@ -180,6 +201,7 @@ def md_to_text(md_path):
     """
     raw = md_path.read_text(encoding="utf-8")
     meta, body = parse_frontmatter(raw)
+    body = html_img_to_md(body)
     images = []
     out = []
     para = []

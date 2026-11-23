@@ -1,0 +1,62 @@
+=============================
+Rendu Markdown dans l'app GTK
+=============================
+
+Tags : jarvis, gtk4, markdown, commonmark, gfm, webkit, markdown-it-py, ssrf
+
+
+RENDU MARKDOWN DANS L'APP GTK
+=============================
+
+Les réponses streamées de l'agent sont du Markdown ; l'app GTK4 dispose
+de deux moteurs de rendu, le natif étant le défaut.
+
+
+Moteur par défaut — widgets GTK natifs (gtk/markdown.py + gtk/markdown_lib.py + gtk/widgets.py)
+------------------------------------------------------------------------
+
+Un parseur CommonMark + GFM maison produit des widgets GTK natifs,
+re-rendu à chaque fragment du streaming :
+
+- titres (H1-H6), gras, italique, code inline, ~~barré~~ ;
+- liens cliquables (linkify), images ;
+- listes à puces, numérotées, à tâches (- [ ] / - [x]) ;
+- citations (>), séparateurs (---) ;
+- tableaux GFM (en-tête + alignements, rendu compact) ;
+- blocs de code  `  avec langage ;
+- footnotes.
+
+Avantages : stable, pas de dépendance système lourde, les réponses
+restent sélectionnables/copiables (y compris les tableaux). Les images
+embarquées passent par la garde SSRF de netguard.check_url_ssrf
+(loopback/link-local/privé refusés — un LLM peut peupler le Markdown de
+n'importe quelle URL).
+
+
+Moteur expérimental — WebKitGTK (JARVIS_WEBKIT=1)
+-------------------------------------------------
+
+Avec JARVIS_WEBKIT=1 et WebKitGTK 6.0 installé (webkit2gtk-6.0 /
+gir1.2-webkit-6.0 / webkitgtk6.0 selon la distribution), les réponses
+passent en HTML complet (markdown-it-py[plugins]) dans une WebView. Si
+WebKit échoue (absent, sandbox…), repli automatique sur le rendu natif
+(log stderr « webview KO »).
+
+Dépendances système (non installées par uv/pip) :
+
+
+    --- code sh ---
+    # Arch :        sudo pacman -S webkit2gtk-6.0
+    # Debian/Ubuntu: sudo apt install gir1.2-webkit-6.0
+    # Fedora :      sudo dnf install webkitgtk6.0
+
+
+
+Côté CLI
+--------
+
+La TUI (tui.py, rich) rend le Markdown dans un panneau en live : repaint
+manuel throttlé (~15 Hz, reparse à chaque fragment, _LiveRegion
+déterministe sans thread), la version finale restant affichée. Le
+raisonnement est dans un panneau grisé séparé, replié en une ligne à la
+fin (/thinking pour le revoir).
