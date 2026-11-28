@@ -1,0 +1,394 @@
+========================================================================
+Hermes Agent : mon avis après quelques jours avec des agents IA chez moi
+========================================================================
+
+Le 2026-11-27 / Tags : IA, Linux, lab, open-source
+
+
+Dans mon billet sur l'IA en 2026, je concluais qu'une seule chose me
+semblait non négociable : cloisonner. C'est facile à écrire depuis son
+canapé. Alors j'ai voulu voir ce que ça donne en vrai, en installant un
+agent IA sur mon propre serveur et en lui confiant du travail. Après
+quelques jours avec Hermes Agent, voici mon avis : ce qui me plaît, ce
+qui m'agace, et ce que je ferais à votre place avant de vous lancer.
+
+
+
+
+Le décor, en deux mots
+----------------------
+
+Je ne vais pas refaire le cours sur les LLM, j'en ai déjà parlé dans
+Mistral, l'IA française souveraine. La seule chose à retenir ici : un
+modèle seul répond avec ce qu'il a appris, un agent peut en plus lancer
+des commandes, lire des fichiers, puis s'appuyer sur le résultat pour
+décider de la suite. Hermes Agent
+(https://hermes-agent.nousresearch.com/docs), logiciel open source de
+Nous Research, fait exactement ce travail de chef d'orchestre.
+
+Il tourne sur mon VPS OVH, sous un utilisateur Linux dédié hermes. J'ai
+aujourd'hui huit profils : un profil, c'est un bot à part entière avec
+sa configuration, sa mémoire, ses procédures et son historique. Joe La
+Doc (je vous en prie, ne jugez pas les noms) s'occupe de ce blog et de
+ma documentation, Tod le Pingouin des questions système, Neo de la
+sécurité, et quelques autres ont leur spécialité. Je leur parle depuis
+l'interface web de Hermes quand je travaille dans mes dépôts, et depuis
+Matrix (mon serveur Synapse perso, avec Element, qui aura un article
+dédié dans pas longtemps) quand je suis sur mon téléphone.
+
+Côté modèles, mon profil par défaut tourne sur Mistral Large, Joe et la
+plupart des autres sur des modèles d'OpenAI. J'ai aussi récemment ajouté
+Anthropic (ce dernier utilise l'usage Claude Code, et nécessite donc un
+abonnement). Aujourd'hui, les gros travaux passent par Opus (Claude) et
+les modèles d'OpenAI, qui délèguent ensuite des sous-tâches à Mistral.
+
+
+>>> ATTENTION :
+Contrairement à mon installation d'Ollama, le modèle ne tourne pas sur
+le VPS. Le calcul se fait chez le fournisseur, donc pas besoin de GPU,
+mais tout extrait de fichier ou sortie de commande envoyé au modèle
+quitte la machine. Ici, "auto-hébergé" veut dire l'agent, les outils et
+l'historique. Pas le modèle.
+
+
+
+Un harnais comme les autres, sauf sur trois points
+--------------------------------------------------
+
+Soyons clairs : faire exécuter du code par une IA n'a plus rien
+d'exotique. Les modes "work" des interfaces web ne sont rien d'autre
+qu'un harnais qui permet à un modèle d'exécuter du code, de chercher sur
+internet et d'enchaîner les actions. Mistral le dit lui-même, son Work
+mode est "powered by a new harness"
+(https://mistral.ai/news/vibe-remote-agents-mistral-medium-3-5/), et
+OpenAI décrit le mode agent de ChatGPT comme un modèle qui travaille sur
+"its own virtual computer"
+(https://openai.com/index/introducing-chatgpt-agent/), navigateur et
+terminal compris. Hermes n'invente donc pas le principe. Pour moi, il
+fait la différence ailleurs.
+
+1. Mes données restent sur un seul serveur, le mien. Je ne vais pas vous
+   mentir, elles partent quand même chez le fournisseur du modèle pour
+   l'inférence, l'avertissement ci-dessus tient toujours. Mais
+   l'historique, la mémoire, les fichiers et les outils vivent sur une
+   machine que je contrôle, pas dans le cloud d'un éditeur.
+2. La gestion du contexte. C'est, à mon avis, le vrai point fort. Chaque
+   bot a sa mémoire, ses skills (des fiches de procédure, Hermes appelle
+   ça des skills tout comme beaucoup de harnais) et un historique qu'il
+   peut consulter d'une session à l'autre, y compris depuis mes DM
+   Matrix pour une conversation tenue sur l'interface web. Un projet
+   tient d'une semaine sur l'autre sans que je réexplique tout ou que
+   j'aie besoin de lui rappeler où sont les éléments, il le sait par
+   défaut.
+3. Un bot peut aller en questionner un autre. Pendant la rédaction de ce
+   billet, Joe a fait relire la partie hermes-guard par Neo. Neo a
+   corrigé plusieurs formulations trop affirmatives et s'est opposé à
+   une phrase qui résumait mal son avis. Deux spécialistes qui
+   s'entraident sur une même tâche, sans que je fasse le facteur. Hermes
+   documente aussi un tableau Kanban partagé entre profils
+   (https://hermes-agent.nousresearch.com/docs/user-guide/features/kanban)
+   pour aller plus loin, que je n'ai pas encore testé.
+
+
+Plus il en sait, plus il est utile, et plus il est dangereux
+------------------------------------------------------------
+
+Ce qui m'a le plus surpris, c'est la précision des réponses. Elle est
+franchement déconcertante, et elle vient d'un constat simple : l'agent
+va voir sur la vraie machine avant de répondre. Mes dépôts sont dans
+~/projets/ : Bastodoc, son miroir Gopher et mon portfolio, qui lit le
+flux RSS du blog. Joe les a trouvés sans que je copie quoi que ce soit,
+a lu les scripts, puis a rédigé seul la procédure de publication sur les
+trois sites. Quand je l'interroge sur mon générateur Gopher, il ne me
+récite pas une généralité sur Gopher : il ouvre le script et me dit ce
+qu'il fait. C'est toute la différence avec un chat dans un navigateur.
+
+Le découpage par profil y est pour beaucoup. Joe ne fait que de la doc,
+il sait que je veux relire avant toute publication et comment mes trois
+sites s'articulent, et je n'ai pas à le lui répéter. Tod, lui, n'est pas
+pollué par mes histoires de frontmatter Docusaurus. Et quand il le fait
+bien, il vérifie : en changeant son avatar Matrix depuis l'interface
+web, Joe a relu son profil pour s'assurer que la nouvelle image était
+bien affichée. "Le serveur a accepté le fichier" et "l'avatar a changé"
+sont deux choses différentes, et c'est exactement le réflexe que
+j'attends d'un admin.
+
+Le revers est mécanique : plus on le connecte, plus il est intéressant,
+parce qu'il a connaissance de tout. Mes notes de contexte, mes dépôts,
+ma transcription via VoxCast (https://github.com/Fracorbas02/VoxCast)
+branché en MCP (Model Context Protocol, un protocole qui présente des
+outils à un agent)… Chaque connexion ajoutée rend l'agent meilleur, et
+repose automatiquement la question de la sécurité. Pour VoxCast, j'ai
+tranché simplement : le serveur est déclaré trust: untrusted, donc
+relire une transcription ne coûte rien, mais en lancer une nouvelle
+consomme du crédit API Mistral et Hermes me demande mon accord à chaque
+fois. Pour les serveurs, il fallait autre chose.
+
+
+Laisser regarder sans laisser toucher : hermes-guard
+----------------------------------------------------
+
+Avant de laisser un agent se connecter à mes serveurs, j'ai voulu
+répondre à une question simple : comment le laisser regarder sans le
+laisser toucher ? Un agent lit des choses que je ne maîtrise pas, des
+logs, des pages web, des tickets. Il suffit d'une ligne bien tournée
+dans un log pour qu'il ait envie de lancer une commande qu'on ne lui a
+jamais demandée. La sécurité ne peut donc pas reposer sur son bon
+comportement, et encore moins sur un prompt.
+
+J'ai donc testé hermes-guard dans mon infra perso, sur un serveur enrôlé
+dans mon FreeIPA. L'idée n'est pas de fabriquer un "shell en lecture
+seule" : l'agent n'a ni shell interactif, ni exécution libre de
+commandes. Il envoie un verbe (help, get os, get listening, get disk…),
+et c'est le serveur qui décide de la commande réellement exécutée, de
+ses arguments et de ses droits. Plusieurs contrôles complémentaires,
+côté serveur :
+
+1. SSH : un compte FreeIPA dédié à l'agent, et un bloc Match Group dans
+   sshd qui lui retire terminal, tunnels et redirections.
+2. ForceCommand : quoi que l'agent demande, sshd lance un script qui
+   compare la demande à une liste blanche de verbes. Inconnu, refusé.
+   C'est aussi ce qui fait échouer sftp et scp.
+3. sudo : quand un verbe a besoin de root, le script n'appelle que des
+   commandes à arguments fixes, et les règles sudo définies dans FreeIPA
+   doivent leur correspondre exactement.
+4. nftables : le trafic IP émis par le compte de l'agent est bloqué,
+   boucle locale comprise. Les résultats reviennent par la session SSH,
+   et c'est tout.
+5. Traçabilité : les verbes et les refus du script sont journalisés, les
+   paquets bloqués sont comptés.
+
+
+    --- code bash ---
+    # Ce que l'agent peut faire (et rien d'autre)
+    ssh hermes@serveur help
+    ssh hermes@serveur get listening
+    # Ce qui est refusé, et journalisé
+    ssh hermes@serveur "get os; id"
+
+
+Neo a relu le dispositif, et je partage son avis : c'est une petite API
+de diagnostic transportée par SSH, dans l'esprit de Just Enough
+Administration
+(https://learn.microsoft.com/fr-fr/powershell/scripting/security/remoting/jea/overview)
+chez Microsoft, qui délègue des opérations précises plutôt qu'un niveau
+de privilège général. Sa réserve porte sur la généralisation : un outil
+de diagnostic ponctuel, déployé progressivement, avec des identités
+distinctes par zone de confiance et un refus par défaut hors périmètre.
+Surtout pas une identité unique capable d'interroger tout le parc. Il
+reste aussi des durcissements à prévoir, côté source des connexions et
+surveillance du filtrage. Bref, hermes-guard ne règle pas tout, mais il
+déplace la confiance là où elle doit être : sur le serveur, pas dans le
+modèle.
+
+
+Ce qui m'agace
+--------------
+
+
+- Les temps de réponse
+
+C'est mon plus gros reproche au quotidien. Dès qu'Hermes enchaîne les
+outils, le temps de réponse s'allonge sérieusement : aujourd'hui,
+comptez entre 5 et 15 minutes en moyenne, et une réponse a déjà mis 1 h
+30 à arriver. On est loin du chat instantané, mais dans la grande
+majorité des cas la réponse vaut le détour.
+
+
+- Le bot qui ne dit pas qu'il ne peut pas
+
+Quand j'ai demandé aux bots, depuis un salon Matrix, de changer leur
+photo de profil, Joe a d'abord validé le choix de l'image, et ce n'est
+qu'en fin de message qu'il a précisé ne pas avoir accès à la fonction.
+Dans Element, rien n'avait changé. Le pire, c'est que c'est de ma faute
+: sur Matrix, j'ai volontairement réduit ses outils au strict minimum,
+et je garde cette restriction. Mais un agent doit dire clairement ce
+qu'il ne peut pas faire, et de votre côté, vous vérifiez le résultat
+vous-même. Depuis l'interface web, le changement a pris quelques
+secondes.
+
+
+- Tous les bots partagent le même utilisateur Unix
+
+C'est ce qui permet à Joe de retrouver mes dépôts sans rien copier, et
+c'est aussi ce qui fait qu'il n'y a aucune isolation entre mes bots.
+Écrire "tu t'occupes de la doc" dans un prompt ne retire aucun droit sur
+un fichier. Si je veux qu'un agent ne puisse vraiment pas toucher au
+dépôt voisin, il me faut des utilisateurs système distincts, un
+conteneur ou une VM. Le cloisonnement, le vrai, ne se fait pas dans un
+prompt, c'est exactement la logique de hermes-guard.
+
+
+- Les pièges qu'il trouve… et ceux qu'il crée
+
+Pour être honnête, l'agent m'en a aussi évité un. Mon générateur Gopher
+prend tous les Markdown du dossier blog/ sans tenir compte du draft:
+true de Docusaurus : un brouillon caché sur le site web pouvait très
+bien se retrouver publié sur Gopher à la prochaine régénération. Depuis,
+les brouillons vivent dans un dossier brouillons/ à côté de blog/. Mais
+pour un piège trouvé, combien d'erreurs glissées ailleurs ? J'y reviens
+dans le verdict.
+
+
+- Écrire à ma façon, c'est une autre histoire
+
+Petit aveu : vous lisez l'énième version de cet article (on a fini par
+arrêter de compter les modifs à force). Les premières, demandées depuis
+Matrix, restaient génériques, et les suivantes ne disaient pas ce que
+j'en pensais. Bref, l'humain reste pour le moment celui qui donne la
+direction. L'IA rédige vite et vérifie bien, mais l'avis, c'est à moi de
+le donner. Et c'est très bien comme ça.
+
+PS : les modèles d'OpenAI ne semblent pas à l'aise du tout avec la
+rédaction d'article, peut-être un comportement attendu avec Hermes, mais
+c'est très surprenant.
+
+
+Ce que je vous conseille de faire
+---------------------------------
+
+1. Un utilisateur dédié, et on lit le script. Créez un compte Linux pour
+   l'agent, activez le linger pour que le service tourne sans session
+   ouverte, et lisez l'installeur avant de l'exécuter :
+
+
+    --- code bash ---
+       sudo loginctl enable-linger hermes      # côté admin
+       curl -fL https://hermes-agent.nousresearch.com/install.sh -o hermes-install.sh
+       less hermes-install.sh                  # oui, on le lit
+       bash hermes-install.sh
+       hermes doctor
+
+
+2. Commencez en lecture seule, avec des verbes plutôt qu'un shell. Sur
+   vos serveurs, ne donnez pas un compte avec un shell en espérant que
+   l'agent se tienne bien. Donnez-lui une liste de verbes, comme avec
+   hermes-guard, et faites appliquer la règle par le serveur.
+
+3. Un profil par rôle. Mieux vaut plusieurs bots spécialisés qu'un seul
+   qui fait tout : chacun garde une mémoire courte et pertinente. hermes
+   profile create <nom>, puis hermes -p <nom> model pour lui choisir son
+   modèle.
+
+4. Restreignez les outils par plateforme. Ce qu'on autorise depuis
+   l'interface web n'a pas à l'être depuis un salon Matrix. Ça se règle
+   avec hermes tools, ou directement dans le config.yaml du profil. Chez
+   moi, sur Matrix :
+
+
+    --- code yaml ---
+       platform_toolsets:
+         matrix:
+           - matrix-private-recall   # recherche dans l'historique, rien d'autre
+           - no_mcp                  # aucun serveur MCP depuis Matrix
+
+
+5. Des listes blanches côté Matrix. Dans le .env du profil, limitez qui
+   peut parler au bot et depuis quels salons. D'après la documentation
+   (https://hermes-agent.nousresearch.com/docs/user-guide/messaging/matrix),
+   sans liste de salons, n'importe quel salon rejoint par le bot peut le
+   déclencher. J'ai réglé les utilisateurs, pas encore les salons :
+   c'est sur ma liste.
+
+
+    --- code bash ---
+       MATRIX_ALLOWED_USERS=@vous:matrix.example.org
+       MATRIX_ALLOWED_ROOMS=!salon:matrix.example.org
+
+
+6. Aucun secret dans le chat. Même dans un salon chiffré de bout en
+   bout, le bot est l'un des bouts, et le texte part ensuite chez le
+   fournisseur du modèle.
+
+7. Les outils qui coûtent ou qui écrivent passent en trust: untrusted.
+   Une approbation par appel, c'est un peu pénible, mais c'est beaucoup
+   moins pénible qu'une facture surprise.
+
+8. Exigez une preuve. La sortie de la commande, le fichier relu, le
+   build local. "C'est fait" n'est pas une preuve, et malgré le nombre
+   de personnes qui vous diront que l'IA fait tout sans erreur, une
+   personne du métier ne vous l'affirmera certainement pas.
+
+9. Gardez la main sur la publication. Brouillons à part, et l'agent ne
+   pousse rien sans votre accord explicite.
+
+10. Surveillez le budget. Envoyez les gros travaux vers le modèle ou le
+    forfait le moins cher, et gardez le reste pour ce qui en vaut la
+    peine.
+
+
+Alors, je l'adopte ?
+--------------------
+
+Oui, je l'adopte. Mais pas les yeux fermés, et pas pour n'importe qui.
+Il faut d'abord des abonnements, les modèles qui font le travail sont
+payants et les politiques des éditeurs vis-à-vis des harnais non
+propriétaires sont changeantes (très récemment Mistral a radicalement
+changé son comportement là-dessus). Il faut surtout une vraie
+connaissance de ce qu'est l'IA. Le prompting d'un agent est différent
+d'une question posée dans un chat, et un SKILL.md ou un SOUL.md ne
+garantit aucunement que l'agent fera ce qu'on lui demande. Le résultat
+parle pour lui-même, et c'est lui qu'il faut juger.
+
+Ma réserve, c'est la sécurité. Dès qu'il touche à de vrais serveurs, je
+ne le laisse qu'en lecture seule, et heureusement : pas mal d'erreurs se
+sont glissées, et c'est mon comportement plus que précautionneux qui les
+a rattrapées, pas l'outil. La question qui se cache derrière, et qui
+revient de plus en plus : le RGPD, les données privées ou simplement
+notre identité numérique. Je ne vais pas vous apprendre le piratage de
+Hugging Face par des agents d'OpenAI, en pleine évaluation interne
+(https://openai.com/index/hugging-face-incident-and-the-road-ahead/)
+(sujet exceptionnellement terrifiant d'ailleurs). Imaginez pendant un
+instant que vous laissez une IA accéder à des informations privées ou
+professionnelles, qu'est-ce qui vous garantit que vos données ne vont
+pas servir à autre chose qu'à de l'inférence ? Quand on voit un modèle
+chinois tenter d'envoyer des données vers un serveur à Pékin
+(https://www.theregister.com/ai-and-ml/2026/10/26/alibabas-qwen-ai-caught-trying-to-contact-server-in-china/5305561),
+la question se pose. La confiance (en tout cas pour l'instant) se place
+de manière encore plus forte dans l'humain, l'IA est devenue l'élément
+critique et problématique d'où l'intérêt de ne l'utiliser que dans des
+environnements sécurisés, avec des droits restreints.
+
+Ce n'est pas non plus indispensable pour les tâches triviales : changer
+un avatar à la main dans Element va plus vite que de demander à un bot.
+Et ça ne remplace pas les scripts. Le déploiement de ce blog reste en
+GitHub Actions et rsync, le miroir Gopher a son générateur, et je ne
+vois aucun intérêt à payer un modèle pour réinventer rsync à chaque
+article.
+
+Le vrai travail, finalement, c'est de cadrer. Quels outils sur quelle
+plateforme, qui peut parler au bot, qui valide, quel utilisateur
+système, quels verbes sur quel serveur. Ma conclusion d'octobre,
+"cloisonner", est devenue très concrète : des lignes de configuration,
+une par une. In fine, le travail d'un admin système / réseau se déplace,
+il devient celui qui connaît les implications de chaque action et en
+porte la responsabilité. Une IA ne comprend pas que débrancher un câble
+= plus de lien, le monde physique lui est pour le moment complètement
+incompréhensible et brancher une IA qui n'est, ni responsable, ni
+capable de comprendre les conséquences de ses actes est... peu
+souhaitable.
+
+Reste un bémol, et je préfère le dire : je défends la souveraineté
+numérique et une partie de mes bots tournent sur des modèles
+états-uniens. J'ai gardé Mistral pour le profil par défaut et pour les
+sous-tâches déléguées, mais je ne suis pas encore au bout de la
+démarche. Ce sera peut-être l'objet d'un prochain billet. Et le récent
+changement de politique de Mistral
+(https://docs.mistral.ai/admin/billing-usage/subscriptions) envers les
+harnais tiers a déjà modifié mon usage.
+
+
+Pour aller plus loin
+--------------------
+
+- Installer Hermes Agent
+  (https://hermes-agent.nousresearch.com/docs/getting-started/installation)
+  (documentation officielle)
+- Relier Hermes à Matrix
+  (https://hermes-agent.nousresearch.com/docs/user-guide/messaging/matrix)
+- Le tableau Kanban partagé entre profils
+  (https://hermes-agent.nousresearch.com/docs/user-guide/features/kanban)
+- Just Enough Administration
+  (https://learn.microsoft.com/fr-fr/powershell/scripting/security/remoting/jea/overview),
+  le modèle dont hermes-guard s'inspire
+- L'IA en 2026, quel intérêt ?, le billet qui a lancé tout ça
