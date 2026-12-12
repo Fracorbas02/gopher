@@ -1,0 +1,129 @@
+==============================
+Architecture et fonctionnement
+==============================
+
+Tags : skiron, architecture, node, sse, vibe
+
+
+ARCHITECTURE ET FONCTIONNEMENT
+==============================
+
+
+Flux des requêtes
+-----------------
+
+
+    --- code ---
+    ┌─────────────┐   HTTPS :443    ┌─────────────────────┐   127.0.0.1:8787    ┌──────────────────────┐
+    │  Navigateur │ ──────────────▶ │  Reverse proxy TLS  │ ─────────────────▶ │  server.js           │
+    │  (UI web)   │                 │  (Caddy / nginx)    │   localhost only   │  node:http + auth    │
+    └─────────────┘                 └─────────────────────┘                    └──────────┬───────────┘
+           ▲                                                                                │
+           │   SSE (text/event-stream)                                                      │ spawn (args en tableau,
+           │   /api/sessions/:id/stream + /api/teams/:id/stream                              │ jamais de shell string)
+           └────────────────────────────────────────────────────────────────────────────────┤
+                                                                                            ├───────────────┐
+                                                                                            ▼               ▼ HTTPS :443 sortant
+                                                                                  ┌──────────────────┐   ┌───────────────────────────┐
+                                                                                  │  vibe CLI        │   │  API Mistral Studio       │
+                                                                                  │  (headless/ACP)   │   │  POST /v1/agents          │
+                                                                                  │  agents locaux   │   │  POST /v1/agents/completions
+                                                                                  │  ──▶ ~/.vibe     │   │  GET/DELETE /v1/agents    │
+                                                                                  └────────┬─────────┘   └───────────▲───────────────┘
+                                                                                           │ stdout NDJSON       │ Authorization: Bearer ***
+                                                                                           ▼                     │ (la clé ne quitte JAMAIS le serveur)
+                                                                  data/ : sessions.json, teams.json, tools.json (0600), runs/, audit.log
+
+
+Trois couches, trois responsabilités :
+
+1. Le navigateur ne parle jamais à vibe directement. Il ouvre des routes
+   /api/* et des flux SSE.
+2. server.js (Node stdlib, node:http) fait le pont : il spawn vibe avec
+   un tableau d'args (jamais de shell string), lit son stdout en NDJSON
+   (une entrée JSON par ligne), le persiste dans data/, et le broadcast
+   en SSE vers les clients connectés.
+3. vibe exécute réellement la tâche sur le serveur (fichiers, commandes,
+   outils MCP) et parle éventuellement à l'API Mistral.
+
+
+Zéro dépendance
+---------------
+
+package.json déclare "dependencies": {}. Pas de npm install nécessaire :
+node server.js suffit sur un VPS nu avec Node >= 20. Les seuls scripts
+déclarés sont npm start (node server.js) et npm test (node --test
+tests/*.test.js), plus le binaire vcw → bin/vcw.js.
+
+Le frontend (public/) est du HTML + CSS + JS ES2022 pur, sans framework,
+sans CDN, aucun script inline et aucun gestionnaire d'événements inline
+(onclick= interdit) — la CSP est stricte et chaque réponse porte les
+headers de sécurité (X-Content-Type-Options, X-Frame-Options: DENY,
+frame-ancestors 'none', etc.). Le texte utilisateur est toujours inséré
+via textContent ou après échappement HTML, jamais via innerHTML avec des
+données.
+
+
+Le pont vers vibe
+-----------------
+
+src/core/vibe.js spawn le binaire configuré par VIBECODEWEB_VIBE_BIN
+(défaut vibe) :
+
+- premier message d'une session :
+vibe --workdir <w> -p <text> --output streaming --max-turns <N>
+--approval-policy <p> [--model <m>] [--agent <a>] --output-dir
+<dataDir>/runs/<runId> ;
+- messages suivants : idem + --resume <vibeSessionId> ;
+- chaque ligne NDJSON de stdout est stockée telle quelle dans
+  session.entries et diffusée en SSE ;
+- fin de run : status done (exit 0 ou 3) / error ; le vibeSessionId est
+  retenu pour le --resume.
+
+Depuis la v7, le mode du pont est configurable via VIBECODEWEB_VIBE_MODE
+: acp spawne vibe-acp (ACP stdio, streaming token-par-token relayé en
+SSE), headless garde le comportement historique vibe -p --output
+streaming, et auto (défaut) choisit ACP si vibe-acp --version répond au
+boot.
+
+
+Home dédiée et contexte par agent
+---------------------------------
+
+Façon ~/.hermes : VIBECODEWEB_HOME_DIR (défaut ~/.vibecodeweb) est créée
+au boot et ajoutée automatiquement en tête des racines autorisées
+(VIBECODEWEB_ALLOWED_DIRS, défaut $HOME). Toutes les sessions y vivent
+par défaut — plus besoin de saisir un workdir.
+
+Depuis la v4, une session créée avec agent: "<nom>" a pour workdir
+<homeDir>/agents/<nom> : le contexte est isolé par agent. Les agents
+managés Mistral, eux, ont leur contexte côté Studio — rien n'est stocké
+en local pour eux.
+
+
+Arborescence du projet
+----------------------
+
+
+    --- code ---
+    Skiron/
+    ├── CONTRACT.md                  # contrat complet : HTTP, sécurité, pont vibe, env, addenda v2..v9
+    ├── package.json                 # "type": "module", start/test, bin vcw, zéro dépendance
+    ├── .env.example                 # modèle de configuration (VIBECODEWEB_TOKEN requis, etc.)
+    ├── server.js                    # point d'entrée (node:http, bind 127.0.0.1:8787 par défaut)
+    ├── bin/vcw.js                   # CLI terminal (binaire vcw)
+    ├── src/
+    │   ├── core/                    # config, auth, httpd, store, vibe, sse, audit, chargeur de features
+    │   ├── features/                # modules auto-chargés (mcp, agents, mistral, teams, tools, cron, skills, kanban, gateway, ...)
+    │   └── mcp-tools-server.js      # pont MCP stdio « vibecodeweb-tools », lancé PAR vibe
+    ├── public/                      # frontend vanilla (index.html, app.js, style.css)
+    ├── data/                        # persistance runtime (gitignorée) : sessions.json, teams.json,
+    │                                #   tools.json (0600), cron.json, kanban.json, gateway.json, audit.log, runs/
+    ├── docs/DEPLOY.md               # déploiement défensif VPS
+    └── deploy/                      # unité systemd durcie, Caddyfile.example, nginx-site.conf.example
+
+
+Chaque module de src/features/ exporte register(ctx) ; le chargeur core
+importe tous les src/features/*.js (ordre alphabétique) et les
+enregistre — ajouter une feature, c'est ajouter un fichier, pas toucher
+server.js.

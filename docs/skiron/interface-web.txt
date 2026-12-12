@@ -1,0 +1,169 @@
+==============================
+L'interface web, page par page
+==============================
+
+Tags : skiron, ui, chat, equipes, gateway, kanban
+
+
+L'INTERFACE WEB, PAGE PAR PAGE
+==============================
+
+La top bar donne accès aux onglets Chat / Équipes / Agents / Réglages,
+avec un badge du modèle actif (+ agent si renseigné) et un bouton
+Déconnexion. La sidebar liste les sessions (titre, date relative,
+recherche filtre, ✕ pour supprimer, ★ pour épingler) et les équipes.
+Hash routing : #/chat, #/teams, #/agents, #/settings.
+
+
+Chat
+----
+
+- Bulles avec rôle et avatar, actions sous chaque message (copier,
+  heure).
+- Rendu markdown sûr côté client : blocs de code avec label de langage
+  et bouton Copier, tableaux, tâches - [ ], liens http(s) uniquement.
+  Aucun HTML injecté.
+- Flux de pensée : les entrées type:"effect" de vibe s'affichent en
+  lignes compactes inline (« Ran ls /tmp » avec spinner tant que
+  running, ✓/✗ ensuite, <details> dépliant avec input/output).
+  type:"reasoning" → repliable « Raisonnement ».
+- Streaming SSE (/api/sessions/:id/stream, événements hello / entry /
+  status / error, heartbeat 25 s), indicateur « en cours… »,
+  auto-scroll, resync à la reconnexion.
+- Composer façon Hermes : textarea auto-extensible, Entrée = envoyer,
+  Maj+Entrée = saut de ligne, boutons Envoyer / Stop. Un seul run actif
+  par session (le deuxième message renvoie 409 conflict) ; Stop envoie
+  SIGTERM au process fils.
+- Bouton Fork dans le header : nouvelle session avec le transcript copié
+  depuis la fin, vibeSessionId remis à zéro (POST
+  /api/sessions/:id/fork).
+- Titre automatique : une session sans titre reçoit les 60 premiers
+  caractères du premier message, puis un mini-run vibe résume la
+  conversation en 3–8 mots à la fin du premier échange
+  (VIBECODEWEB_AUTOTITLE=0 pour désactiver). Un titre saisi manuellement
+  fige la session.
+
+Deux kinds de session : vibe (défaut, l'agent local) et mistral
+(kind:"mistral" + mistralAgentId — discute avec un agent managé Studio,
+piloté depuis le serveur).
+
+
+Équipes
+-------
+
+Des équipes multi-agents qui conversent pour résoudre une tâche commune,
+avec transcript live en SSE (/api/teams/:id/stream, événements hello /
+team-entry / status) et orchestration tour par tour côté serveur :
+
+- membres {kind:'vibe', agent, model?, approvalPolicy?} et/ou
+  {kind:'mistral', agentId, name} (1 à 8 membres, maxRounds 1..20,
+  défaut 6) ;
+- à chaque round, chaque membre reçoit la tâche + le transcript formaté
+  « label: texte » et doit contribuer ; s'il juge la tâche terminée, il
+  termine sa réponse par [TERMINÉ] ;
+- la boucle s'arrête sur [TERMINÉ] ou à maxRounds ; stop avorte (flag +
+  SIGTERM) ; un seul run par équipe (409 sinon) ;
+- chat d'équipe amélioré (v8) : pas de doublons (l'entrée finale
+  remplace la bulle live), un membre ne répond qu'une fois par run à une
+  mention @handle (anti ping multiple), pièces jointes texte ≤ 400 Ko
+  dans le composer (écrites en 0600 dans le workdir de la salle),
+  autocomplétion @membre.
+
+
+Agents
+------
+
+Deux cartes :
+
+- Agents locaux (vibe) : liste + éditeur TOML des fichiers
+  ~/.vibe/agents/*.toml, création/suppression. Le contexte de chaque
+  agent est isolé dans ~/.vibecodeweb/agents/<nom> (v4).
+- Agents managés Mistral : statut de la clé API, liste depuis
+  /api/mistral/agents, formulaire de création (name, description, model,
+  instructions, multi-select de connecteurs depuis
+  /api/mistral/connectors, checkboxes d'outils builtin web_search /
+  code_interpreter / image_generation), suppression, et bouton «
+  Discuter » qui ouvre une session kind:"mistral".
+
+Sans clé API Mistral côté serveur : GET /api/mistral/status renvoie
+{"configured":false} et les mutations renvoient 503
+{"error":"no_mistral_key"} — comportement normal, pas un bug.
+
+
+Réglages (overlay plein écran)
+------------------------------
+
+#/settings ouvre un overlay avec sidebar de catégories : Général (modèle
+par défaut, agent par défaut, politique d'approbation → PUT
+/api/settings), Connecteurs MCP (GET/POST /api/mcp, DELETE
+/api/mcp/:name), Outils personnalisés (v4, voir Outils MCP), Gateway
+(panneaux par plateforme, voir ci-dessous), Sauvegarde (GET
+/api/backup/export → pièce jointe JSON complète sans secrets ; POST
+/api/backup/restore → validation stricte, écritures atomiques 0600,
+restartRequired:true), Serveur & audit (homeDir, versions, GET
+/api/audit).
+
+La catégorie active est mémorisée ; fermeture par ✕ / Échap / backdrop.
+
+
+Les autres vues de la top bar / sidebar
+---------------------------------------
+
+- Projets (v6) : un projet a ses discussions, son contexte
+  (instructions), et ses fichiers (GET /api/projects/:id/files, POST
+  /api/projects/:id/files pour créer/écraser un fichier texte, GET
+  /api/projects/:id/file?path= en prévisualisation, DELETE —
+  project.json protégé). À la création d'un projet, une équipe auto est
+  créée avec : synchronisée sur PUT du projet, supprimée avec lui.
+- Kanban (v8 §19) : boards de tâches façon Hermes — statuts todo |
+  in_progress | blocked | done, assignation, historique des mouvements.
+  L'agent pilote le board lui-même via les outils MCP vcw_kanban_* (voir
+  Outils MCP). Vue dédiée « Kanban » dans la top bar.
+- Cron (v8 §17.1) : jobs façon Hermes — intervalle 30 s..1 an ou
+  expression cron 5 champs, prompt en boucle, résultat livré dans une
+  session de chat (liée au job, ou dédiée « cron: <nom> »). Tick
+  scheduler 10 s, nextRunAt recalculé au boot. Livraison possible aussi
+  vers une room gateway (deliver:{platform, chatId}). Historique des
+  exécutions en ring buffer 500 (data/cron-executions.json, 0600).
+  {{now}} dans le prompt = horodatage du run.
+- Gateway messagerie (v8 §18–§22) : chaque contact/salon est mappé à une
+  session de chat (créée auto « telegram: … », « discord: … », etc.) et
+  la réponse de l'agent est renvoyée à la fin de chaque run. Telegram,
+  Discord, Slack : polling REST sortant (aucun webhook entrant).
+  WhatsApp Business Cloud API : webhook entrant protégé par secret de
+  path + verify token (comparaison temps constante), réponses via l'API
+  Graph. Bots ignorés partout ; salons/contacts via
+  VIBECODEWEB_*_CHANNELS ou découverte auto.
+  - Commandes bot : /help, /new, /stop, /status, /profile <nom>|none
+    (profil par room), /title <texte>, /model <nom>, /compact (réponse
+    honnête : vibe compacte automatiquement).
+  - Pièces jointes (≤ 20 Mo) téléchargées en 0600 dans le workdir de la
+    session, max 4 par message, noms assainis avec anti-collision.
+  - Push direct vers une room sans run : POST
+    /api/gateway/:platform/send {chatId, text}.
+- Pairing (v9) : un chat non approuvé reçoit un acquittement unique et
+  aucun run n'est lancé tant que l'admin n'a pas approuvé (POST
+  /api/pairing/approve) ; config allowAllUsers | pairingRequired |
+  dmOnly. Le code de pairing (6 caractères) est affiché à l'admin,
+  jamais loggué. VIBECODEWEB_PAIRING=0 désactive la barrière (tests
+  uniquement).
+- Mémoire (v9 §48.1) : MEMORY / USER / SOUL par profil, GET/PUT
+  /api/profiles/:name/memory[/:kind], curator via run vibe dédié (POST
+  /api/profiles/:name/memory/curate).
+- Skills (v8 §17.2) : gestion de ~/.vibe/skills (écriture) et
+  ~/.agents/skills (lecture seule, 403 en écriture) — SKILL.md =
+  frontmatter name/description + markdown, nom
+  ^[a-z0-9][a-z0-9-]{0,63}$. Sync depuis un dépôt git (POST
+  /api/skills/sync {url}, https:/file:, clone --depth 1, noms existants
+  jamais écrasés). Marketplace + versions (v9 §48.4) : POST
+  /api/skills/install {source} (git, raw SKILL.md, file:, skills.sh:<id>
+  — allowlist de hosts anti-SSRF), catalogue GET /api/skills/catalog?q=,
+  snapshots dans .versions/, rollback.
+- Recherche & export (v8 §17.3) : GET /api/sessions/search?q= (q ≥ 2
+  caractères, max 20 résultats, audit = longueur seule) ; GET
+  /api/sessions/:id/export?format=json|md (pièce jointe) ; POST
+  /api/sessions/import (nouvel id, workdir revalidé, vibeSessionId remis
+  à zéro, entries plafonnées à 5000 / 2 Mo).
+- Analytics & logs (v9 §48.6) : GET /api/analytics/summary?days=1..90,
+  GET /api/analytics/sessions/:id, GET
+  /api/logs?file=audit.log&limit=≤500 (whitelist stricte).

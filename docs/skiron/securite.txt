@@ -1,0 +1,129 @@
+============================
+Modèle de menace et sécurité
+============================
+
+Tags : skiron, securite, token, mistral, hardening, audit
+
+
+MODÈLE DE MENACE ET SÉCURITÉ
+============================
+
+
+La menace de base
+-----------------
+
+Skiron n'est pas une application web ordinaire : son interface pilote
+vibe, un agent qui exécute du code sur le serveur (fichiers, commandes,
+outils MCP). Si l'interface est exposée à Internet et que le token
+fuite, un attaquant obtient de l'exécution de code arbitraire sur le
+VPS. Tout le design part de ce principe.
+
+Deux secrets critiques côté serveur :
+
+1. VIBECODEWEB_TOKEN (≥ 16 caractères, requis — le serveur refuse de
+   démarrer sans, exit 1) : accès UI en Bearer + login. Traitez-le comme
+   un mot de passe root.
+2. MISTRAL_API_KEY / VIBECODEWEB_MISTRAL_API_KEY (v3, optionnel) :
+   pilote l'API Studio du compte Mistral (agents managés, connecteurs
+   OAuth Gmail/Drive/GitHub…, crédits API). Clé dédiée à ce service,
+   scopes minimaux (agents/connecteurs uniquement, pas
+   admin/facturation), rotation régulière, jamais logguée, jamais
+   transmise au navigateur — le serveur fait les appels Studio en egress
+   HTTPS et le front ne reçoit que des listes/réponses normalisées.
+
+Troisième zone sensible : data/tools.json (v4, 0600) contient les
+définitions des outils personnalisés dont les headers peuvent embarquer
+des clés API — même régime que les secrets.
+
+
+Règles de déploiement (résumé de DEPLOY.md)
+-------------------------------------------
+
+- Bind 127.0.0.1:8787 par défaut ; si VIBECODEWEB_HOST est 0.0.0.0/::,
+  warning explicite au démarrage. Le port 8787 n'est jamais ouvert sur
+  Internet.
+- Reverse proxy TLS obligatoire devant (Caddy TLS auto, ou nginx +
+  certbot sur 443), buffering off pour les routes SSE. Pare-feu ufw :
+  uniquement 22/tcp et 443/tcp. Egress 443 sortant vers api.mistral.ai
+  nécessaire pour les agents managés.
+- Alternative sans aucun port ouvert : tunnel SSH (ssh -N -L
+  8787:127.0.0.1:8787 vps) ou VPN/WireGuard.
+- Utilisateur de service dédié sans shell (/usr/sbin/nologin), service
+  systemd sandboxé, fichier d'env /etc/vibecodeweb/env en root:root
+  0600, data/ en 0700, code en lecture seule sous /opt/vibecodeweb.
+- Rotation régulière des deux secrets, fail2ban sur les 401, sauvegardes
+  chiffrées de data/ (l'historique des conversations est sensible).
+
+
+Défenses applicatives (contrat §5, testables)
+---------------------------------------------
+
+- Auth sur toutes les routes /api/* sauf /api/health et /api/login :
+  cookie vcw_session (HMAC-SHA256, clé = SHA256(token) → invalide si le
+  token change ; HttpOnly; SameSite=Strict, Secure si HTTPS/trusted
+  proxy) ou Authorization: Bearer <token> ; comparaison en temps
+  constant.
+- X-Requested-With: vibecodeweb obligatoire sur toute méthode mutante
+  (anti-CSRF, défense en profondeur avec SameSite=Strict).
+- Rate-limit login : 5 tentatives / 60 s / IP → 429, tout échec audité.
+- Headers de sécurité sur chaque réponse + CSP stricte : default-src
+  'self'; script-src 'self'; ... object-src 'none'; frame-ancestors
+  'none' — aucun script inline côté frontend.
+- Serveur de statiques limité à public/, realpath + vérification de
+  préfixe, pas de directory listing, Cache-Control: no-store pour le
+  HTML.
+- Validation des paths : ids ^[A-Za-z0-9_-]{1,64}$ ; workdir doit
+  exister, être un répertoire, et son realpath contenu dans
+  VIBECODEWEB_ALLOWED_DIRS (défaut $HOME, plus la homeDir ajoutée auto).
+- child_process.spawn toujours avec tableau d'args, jamais de shell
+  string (contrat pont vibe §6).
+- Audit de chaque appel mutant et de chaque login dans data/audit.log
+  ({ts, ip, action, target, status}) — jamais de token, clé API ou
+  contenu de message (longueurs au plus).
+- Un seul run actif par session/équipe (409), timeout des runs
+  (VIBECODEWEB_RUN_TIMEOUT_SEC, défaut 900 s → SIGTERM, 5 s, puis
+  SIGKILL), corps de requête ≤ 1 MiB (413).
+- Le token et les tokens bot sont retirés de l'env des process fils
+  spawnés.
+
+
+Durcissement v8 (branche v8/security-hardening, suite à un audit 0 critique / 3 hautes / 14 moyennes)
+------------------------------------------------------------------------
+
+Revalidation complète au restore de backup + assertWorkdir avant chaque
+spawn (H1) ; allowlist des expéditeurs gateway
+VIBECODEWEB_GATEWAY_ALLOWED_CHATS (H2) ; rate-limit Bearer global 20/60
+s + rotation d'audit.log (H3) ; validation du vibeSessionId ; sync
+skills en https: uniquement, anti-SSRF, sans symlinks ; contrôles
+realpath sur les pièces jointes ; filtre générique des secrets dans
+l'env des process fils ; umask 0077 ; HMAC webhook WhatsApp optionnel
+(VIBECODEWEB_WHATSAPP_APP_SECRET) ; plafonds anti-DoS (fichier gateway,
+buffers NDJSON) ; masquage des secrets dans le bundle de backup ; CLI en
+0600 + https hors loopback ; HSTS ; /api/meta épuré.
+
+
+Gateway : pairing et allowlist
+------------------------------
+
+Côté messagerie, un chat inconnu ne lance aucun run tant qu'il n'est pas
+approuvé (pairing v9, code à 6 caractères affiché à l'admin, jamais
+loggué) ; allowlist VIBECODEWEB_GATEWAY_ALLOWED_CHATS ; bots ignorés
+partout ; WhatsApp : webhook protégé par secret de path + verify token
+en comparaison temps constant + HMAC app secret optionnel.
+
+
+Limitations connues (à garder en tête)
+--------------------------------------
+
+- Un seul token partagé : pas de comptes individuels ni de rôles — tout
+  détenteur du token a le contrôle total de l'agent, donc du serveur.
+- L'environnement d'un process est lisible par son propriétaire : un
+  agent vibe compromis (tournant sous l'utilisateur de service) peut
+  lire l'env du serveur — d'où la clé Mistral dédiée à scopes minimaux.
+- Stockage plat en JSON (data/sessions.json, data/teams.json) :
+  mono-instance, pas de BDD — penser aux sauvegardes chiffrées de data/.
+- SSE unidirectionnel (pas de WebSocket) : le reverse proxy doit
+  désactiver le buffering sur /api/sessions/:id/stream et
+  /api/teams/:id/stream.
+- Zéro dépendance npm = pas de hot-reload : redémarrer le service après
+  une mise à jour du code.

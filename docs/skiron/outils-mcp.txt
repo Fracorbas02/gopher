@@ -1,0 +1,90 @@
+====================================
+Outils MCP exposés à l'agent (vcw_*)
+====================================
+
+Tags : skiron, mcp, vcw, outils, agent
+
+
+OUTILS MCP EXPOSÉS À L'AGENT (VCW_*)
+====================================
+
+Depuis la v4, vibe lance lui-même un serveur MCP stdio — node
+src/mcp-tools-server.js (NDJSON JSON-RPC sur stdin/stdout) — enregistré
+dans ~/.vibe/config.toml sous le nom vibecodeweb-tools. Ce pont lit
+data/tools.json ($VIBECODEWEB_DATA_DIR/tools.json, mode 0600) et sert
+tools/list / tools/call. Les outils apparaissent dans vibe sous les noms
+vcw_<name>.
+
+| vibe 3.x ne charge plus les tools Python de ~/.vibe/tools/ (mécanisme
+| déprécié, warning au démarrage) : MCP est le point d'extension
+| supporté.
+
+
+Installer le pont
+-----------------
+
+Depuis l'UI : Réglages → Outils personnalisés → « (Ré)installer dans
+vibe » (POST /api/tools/install), ou en CLI :
+
+
+    --- code bash ---
+    vibe mcp add vibecodeweb-tools --transport stdio \
+      --command node --args /chemin/absolu/vers/Skiron/src/mcp-tools-server.js
+
+
+L'appel POST /api/tools/install est idempotent (si vibecodeweb-tools est
+déjà présent, il réussit sans rien dupliquer) et purge le cache
+descripteurs MCP de vibe (24 h, clé = config) : après une mise à jour de
+src/mcp-tools-server.js, réinstaller le pont puis ouvrir une nouvelle
+session rend les nouveaux outils visibles. Les TOML d'agents incluent le
+glob vcw_ dans enabled_tools pour ne jamais bloquer ce serveur.
+
+
+Outils natifs du pont (résolus côté serveur, jamais de secret loggué)
+---------------------------------------------------------------------
+
+| Outil | Rôle |
+|---|---|
+| `vcw_sessions_search` | recherche plein texte dans l'historique des conversations |
+| `vcw_sessions_read {sessionId, maxEntries?}` | lire une session (v8 §25) |
+| `vcw_sessions_fork` | l'agent fork sa propre conversation (v8 §31) |
+| `vcw_profile_memory` / `vcw_profiles_list` / `vcw_memory_write {profile, kind?, text}` | mémoire persistante des profils (kind `memory\|user\|soul` depuis v9) |
+| `vcw_memory_read {profile, kind?}` / `vcw_soul_read {profile}` | lire la mémoire / le SOUL (v9) |
+| `vcw_memory_search {q}` | recherche dans la mémoire des profils (v8 §25) |
+| `vcw_skills_list` / `vcw_skills_read` | catalogue des skills `~/.vibe/skills` (écriture) et `~/.agents/skills` (lecture seule) |
+| `vcw_cron_list` | liste des tâches planifiées — **lecture seule**, la gestion passe par `/api/cron` |
+| `vcw_kanban_list` / `vcw_kanban_next` / `vcw_kanban_add` / `vcw_kanban_claim` / `vcw_kanban_move` / `vcw_kanban_read` | le kanban est piloté **par l'agent lui-même**, en écriture (v8 §19) |
+| `vcw_delegate {task, agent?, model?, maxTurns?}` | délègue une sous-tâche à un sous-agent vibe isolé (workdir temporaire) et récupère sa réponse finale (v8 §24) |
+
+Un skill vcw-tools est installé dans ~/.vibe/skills/ pour documenter ces
+outils, et l'AGENTS.md généré des profils liste les outils MCP
+disponibles à chaque session. Règle d'or documentée : l'agent écrit
+lui-même sa mémoire (vcw_memory_write) pour un suivi continu.
+
+
+Outils personnalisés (définis dans l'UI)
+----------------------------------------
+
+Réglages → Outils personnalisés → créer un outil (nom
+^[a-z][a-z0-9_]{1,63}$, description, params en JSON schema) de deux
+types :
+
+- http — requête HTTP(S) paramétrable (méthode
+  GET|POST|PUT|PATCH|DELETE, URL http(s) obligatoire, headers, body)
+  avec templates {{param}} ; timeout 30 s ;
+- command — commande exécutée sur le serveur, via sh -c avec les valeurs
+  entre single quotes (jamais d'interpolation shell directe), cwd =
+  homeDir, timeout 30 s, sortie tronquée à 20 000 caractères.
+
+⚠️ type command = exécution de code sur le serveur, au même niveau que
+le bash de vibe : avertissement affiché à la création. N'y mettez que
+des commandes sûres, et aucun secret en clair dans les templates (URL,
+body, commande) — les secrets vont dans les headers, stockés uniquement
+côté serveur dans data/tools.json (0600, gitignoré, jamais loggué,
+masqués dans l'UI).
+
+Import / export JSON : GET /api/tools/export (pièce jointe) et POST
+/api/tools/import {tools:[...]} (merge par nom). Pratique pour
+versionner une bibliothèque d'outils — mais l'export contient la
+définition complète, headers compris : traitez-le comme un secret, ne le
+committez jamais.

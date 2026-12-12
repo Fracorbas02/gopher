@@ -1,0 +1,77 @@
+=====================================
+Skiron (VibeCodeWeb) — vue d'ensemble
+=====================================
+
+Tags : skiron, vibecodeweb, vibe, agentique, node, web, self-hosted
+
+
+SKIRON — VUE D'ENSEMBLE
+=======================
+
+Skiron (anciennement VibeCodeWeb, dépôt Fracorbas02/Skiron
+(https://github.com/Fracorbas02/Skiron)) est une interface web
+d'administration du harnais agentique Vibe (Mistral Vibe CLI) tournant
+sur un VPS. Depuis un navigateur, elle permet de piloter des sessions
+vibe en streaming, de faire discuter plusieurs agents entre eux, de
+gérer des agents locaux et managés Mistral, et de brancher l'agent sur
+Telegram/Discord/Slack/WhatsApp.
+
+
+Le pourquoi
+-----------
+
+J'utilise déjà vibe en CLI sur mon serveur, et Hermes côté desktop. Ce
+qui manquait, c'était une surface web unique pour :
+
+- discuter avec l'agent en voyant le flux de pensée (outils appelés,
+  commandes exécutées, résultats) et pas seulement la réponse finale ;
+- faire collaborer plusieurs agents sur une même tâche (équipes) ;
+- gérer les agents, les outils MCP, les skills, les tâches planifiées et
+  le kanban sans passer par le terminal ;
+- exposer l'agent à des canaux de messagerie (gateway) façon Hermes,
+  avec pairing et allowlist ;
+- tout sauvegarder et tout restaurer en un fichier JSON.
+
+La contrainte qui a façonné tout le projet : zéro dépendance npm. Node
+>= 20, modules ES, stdlib uniquement — le serveur démarre avec un simple
+node server.js sur un VPS nu. Le frontend est en HTML/CSS/JS vanilla,
+sans framework, sans CDN, sans script inline (CSP stricte), en français,
+thème sombre.
+
+
+La règle d'or
+-------------
+
+| Skiron pilote un agent qui exécute du code sur le serveur. Le token
+| d'accès est donc un secret critique — traitez-le comme un mot de passe
+| root. Depuis la v3, le serveur détient aussi une clé API Mistral
+| (MISTRAL_API_KEY) pour les agents managés : second secret critique,
+| mêmes règles.
+
+Conséquence directe : en production, l'application bind 127.0.0.1:8787
+uniquement, un reverse proxy TLS (Caddy ou nginx) est obligatoire
+devant, et le port 8787 n'est jamais ouvert sur Internet. Le guide
+complet est dans docs/DEPLOY.md du dépôt.
+
+
+Navigation de cette documentation
+---------------------------------
+
+| Page | Contenu |
+|---|---|
+| [Architecture](./architecture.md) | flux des requêtes, pont vers `vibe`, stockage, zéro dépendance |
+| [Interface web](./interface-web.md) | Chat, Équipes, Agents, Réglages, Projets, Kanban, Gateway, Pairing, Mémoire, Analytics |
+| [CLI `vcw`](./cli-vcw.md) | commandes terminal qui parlent à l'API |
+| [API HTTP](./api.md) | routes, auth, SSE, codes d'erreur |
+| [Outils MCP `vcw_*`](./outils-mcp.md) | pont MCP, outils natifs et personnalisés |
+| [Sécurité](./securite.md) | modèle de menace, secrets, durcissement |
+| [Installation](./installation.md) | méthodes d'installation (à compléter) |
+
+
+Liens utiles
+------------
+
+- Dépôt : github.com/Fracorbas02/Skiron
+  (https://github.com/Fracorbas02/Skiron)
+- Contrat complet (routes, sécurité, env) : CONTRACT.md dans le dépôt
+- Déploiement défensif VPS : docs/DEPLOY.md dans le dépôt

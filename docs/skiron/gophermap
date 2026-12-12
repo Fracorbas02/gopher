@@ -1,0 +1,19 @@
+!Skiron
+0Skiron (VibeCodeWeb) — vue d'ensemble	/docs/skiron/index.txt
+
+0Architecture et fonctionnement	/docs/skiron/architecture.txt
+
+0L'interface web, page par page	/docs/skiron/interface-web.txt
+
+0La CLI terminal `vcw`	/docs/skiron/cli-vcw.txt
+
+0L'API HTTP en résumé	/docs/skiron/api.txt
+
+0Outils MCP exposés à l'agent (vcw_*)	/docs/skiron/outils-mcp.txt
+
+0Modèle de menace et sécurité	/docs/skiron/securite.txt
+
+0Installation	/docs/skiron/installation.txt
+
+1Retour : Documentation technique (Bastodoc)	/docs
+.

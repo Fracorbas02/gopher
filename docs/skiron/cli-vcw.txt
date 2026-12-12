@@ -1,0 +1,129 @@
+=====================
+La CLI terminal `vcw`
+=====================
+
+Tags : skiron, cli, vcw, terminal, api
+
+
+LA CLI TERMINAL VCW
+===================
+
+bin/vcw.js (binaire vcw déclaré dans package.json) parle à l'API HTTP du
+serveur Skiron en ligne de commande. Zéro dépendance, Node >= 20, sortie
+lisible par défaut, --json partout pour du JSON brut. Codes de sortie :
+0 OK, 2 usage/token, 1 erreur API.
+
+
+Configuration
+-------------
+
+
+    --- code bash ---
+    export VIBECODEWEB_URL=http://127.0.0.1:8787   # défaut
+    export VIBECODEWEB_TOKEN=...                  # requis (Bearer) — jamais affiché ni loggué
+
+
+Règle de transport : http:// n'est autorisé qu'en loopback (127.0.0.1,
+::1, localhost) — sinon le token Bearer partirait en clair sur le réseau
+et la CLI refuse (https requis hors loopback).
+
+Chaque appel a un timeout de 30 s max (AbortSignal.timeout), et toute
+méthode mutante envoie X-Requested-With: vibecodeweb (anti-CSRF), même
+un DELETE sans body.
+
+
+Commandes
+---------
+
+
+- Santé et sessions
+
+
+    --- code bash ---
+    vcw health                                   # GET /api/health
+    vcw sessions [--json]                        # liste (sans entries)
+    vcw sessions search <q...> [--json]         # recherche plein texte (GET /api/sessions/search?q=)
+    vcw sessions read <id> [--entries N] [--json]   # détail + N dernières entrées (défaut 200)
+    vcw sessions export <id> <fichier> [--md]    # export JSON (défaut) ou markdown, écrit en 0600
+    vcw sessions fork <id> [--title <titre>] [--json]
+
+
+
+- Run
+
+
+    --- code bash ---
+    vcw run <texte...> [--agent A] [--model M] [--workdir W] [--json]
+    # crée une session, envoie le message, stream la SSE jusqu'à la fin du run
+
+
+
+- Cron
+
+
+    --- code bash ---
+    vcw cron list [--json]
+    vcw cron show <id> [--json]
+    vcw cron add <nom> <prompt...> (--every <sec> | --cron "expr 5 champs") [--json]
+    vcw cron run <id> [--json]
+    vcw cron toggle <id> [--json]
+    vcw cron rm <id> [--json]
+
+
+
+- Kanban
+
+
+    --- code bash ---
+    vcw kanban list [--status S] [--json]       # statuts : todo|in_progress|blocked|done
+    vcw kanban next [--json]                     # prochaine tâche todo
+    vcw kanban add <titre...>
+    vcw kanban claim <id> <assignee>            # move in_progress + assignation
+    vcw kanban move <id> <status> [note...]
+    vcw kanban read <id> [--json]
+
+
+
+- Skills
+
+
+    --- code bash ---
+    vcw skills list [--json]
+    vcw skills read <nom> [--json]
+    vcw skills sync <url>                       # clone --depth 1 d'un dépôt de skills
+
+
+
+- Gateway
+
+
+    --- code bash ---
+    vcw gateway status [--json]
+    vcw gateway chats <platform> [--json]                                   # telegram|discord|slack|whatsapp
+    vcw gateway link <platform> <chatId> [sessionId] [--label X]
+    vcw gateway unlink <platform> <chatId>
+    vcw gateway on|off <platform>
+    vcw gateway test <platform> <chatId> <texte...>                          # simule un message entrant
+    vcw gateway send <platform> <chatId> <texte...>   # push direct vers une room, sans run (v8 §32)
+
+
+
+- Sauvegarde
+
+
+    --- code bash ---
+    vcw backup export <fichier>                  # GET /api/backup/export → bundle JSON sans secrets
+
+
+
+Exemple d'enchaînement
+----------------------
+
+
+    --- code bash ---
+    export VIBECODEWEB_TOKEN=$(cat /etc/vibecodeweb/token)   # ou votre source de secret
+    vcw health
+    vcw run "résume le contenu de ~/projets/Skiron/README.md" --json
+    vcw sessions search "kanban"
+    vcw kanban next
+    vcw backup export ~/backup-skiron.json

@@ -1,0 +1,138 @@
+====================
+L'API HTTP en résumé
+====================
+
+Tags : skiron, api, http, sse, auth
+
+
+L'API HTTP EN RÉSUMÉ
+====================
+
+Tout passe par le préfixe /api. Le contrat complet (champs exacts,
+modèles de données, addenda v2 à v9) est dans CONTRACT.md
+(https://github.com/Fracorbas02/Skiron/blob/main/CONTRACT.md) du dépôt —
+cette page n'en est que le résumé opérationnel.
+
+
+Authentification
+----------------
+
+- Sauf GET /api/health et POST /api/login, toutes les routes exigent un
+  des deux :
+  - cookie vcw_session (obtenu via POST /api/login avec {"token":"..."})
+    — HMAC-SHA256, clé = SHA256(token), attributs HttpOnly;
+    SameSite=Strict; Path=/, Secure si HTTPS ;
+  - header Authorization: Bearer <VIBECODEWEB_TOKEN>.
+- Comparaison du token en temps constant (crypto.timingSafeEqual).
+- Toute méthode mutante (POST/PUT/PATCH/DELETE) exige en plus le header
+  X-Requested-With: vibecodeweb (anti-CSRF, en complément de
+  SameSite=Strict).
+- Rate-limit du login : 5 tentatives / 60 s / IP → 429 ; chaque
+  tentative est auditée.
+- Corps JSON uniquement, Content-Type: application/json, taille max 1
+  MiB (413 sinon).
+
+Erreurs : { "error": "<code>", "message": "..." } avec les codes
+unauthorized, forbidden, not_found, bad_request, conflict, rate_limited,
+too_large, internal.
+
+
+SSE
+---
+
+GET /api/sessions/:id/stream et GET /api/teams/:id/stream :
+Content-Type: text/event-stream, Cache-Control: no-cache,
+X-Accel-Buffering: no.
+
+Événements sessions : hello ({sessionId}), entry (entry NDJSON brute de
+vibe), status ({runId, state:"running"|"done"|"error"|"stopped",
+exitCode?}), error ; heartbeat : ping toutes les 25 s. Le reverse proxy
+doit désactiver le buffering sur ces routes.
+
+Événements équipes : hello, team-entry ({ts, memberIndex, label, text,
+partial?}), status.
+
+
+Routes principales
+------------------
+
+
+- Core
+
+| Route | Rôle |
+|---|---|
+| `GET /api/health` | public → `{"ok":true}` |
+| `POST /api/login` / `POST /api/logout` | cookie de session |
+| `GET /api/meta` | version, vibeVersion, modèle/agent/approbation effectifs, maxTurns, policies, allowedDirs, homeDir, models |
+| `GET /api/sessions` | liste sans entries |
+| `POST /api/sessions` | `{workdir?, title?, model?, agent?, approvalPolicy?, kind?, mistralAgentId?, profile?, projectId?}` → `201` ; workdir validé par realpath dans `allowedDirs` |
+| `GET /api/sessions/:id` | session avec entries |
+| `PATCH /api/sessions/:id` | `{title?, pinned?}` |
+| `DELETE /api/sessions/:id` | tue le run actif s'il y en a un |
+| `POST /api/sessions/:id/messages` | `{text}` → `202 {runId}` ; `409` si run actif |
+| `POST /api/sessions/:id/stop` | SIGTERM sur le process fils |
+| `POST /api/sessions/:id/fork` | `{title?, maxEntries?}` → `201` (nouvelle session, transcript copié) |
+| `GET /api/sessions/search?q=` | q ≥ 2 car., max 20 résultats |
+| `GET /api/sessions/:id/export?format=json\|md` | pièce jointe |
+| `POST /api/sessions/import` | body = export JSON → `201 {session}` |
+| `GET /api/audit?limit=200` | `{entries:[{ts,ip,action,target,status}]}` — jamais de secrets |
+
+
+- Équipes, agents, MCP, outils
+
+| Route | Rôle |
+|---|---|
+| `GET/POST /api/teams`, `GET/DELETE /api/teams/:id` | équipes multi-agents |
+| `POST /api/teams/:id/run` / `:id/stop` | lancer/arrêter (`202 {runId}`, `409` si déjà running) |
+| `GET /api/agents`, `GET /api/agents/:name`, `PUT /api/agents/:name`, `DELETE /api/agents/:name` | agents locaux TOML (`~/.vibe/agents/*.toml`, écriture 0600, nom `^[A-Za-z0-9_-]{1,64}$`) |
+| `GET/POST /api/mcp`, `DELETE /api/mcp/:name` | serveurs MCP de `~/.vibe/config.toml` (via `vibe mcp add/remove`) |
+| `GET/POST /api/tools`, `PUT/DELETE /api/tools/:id`, `POST /api/tools/:id/toggle {enabled}` | outils personnalisés `vcw_*` |
+| `GET /api/tools/export`, `POST /api/tools/import {tools:[...]}` | export/import JSON (merge par nom — l'export contient les headers : secret) |
+| `POST /api/tools/install` | enregistre le pont MCP `vibecodeweb-tools` dans la config vibe, **idempotent**, purge le cache descripteurs MCP |
+
+
+- Mistral (agents managés)
+
+GET /api/mistral/status → {configured, base} · GET
+/api/mistral/connectors · GET /api/mistral/agents · POST
+/api/mistral/agents ({name, model, description?, instructions?,
+connectorIds?, builtinTools?}) · DELETE /api/mistral/agents/:id. Sans
+clé : configured:false et mutations en 503 {"error":"no_mistral_key"}.
+Les appels partent uniquement vers VIBECODEWEB_MISTRAL_API_BASE (défaut
+https://api.mistral.ai), Authorization: Bearer <clé>, timeout 120 s ; la
+clé ne quitte jamais le serveur.
+
+
+- v8 / v9
+
+| Famille | Routes |
+|---|---|
+| Cron | `GET/POST /api/cron`, `GET/PUT/DELETE /api/cron/:id`, `POST /api/cron/:id/toggle`, `POST /api/cron/:id/run` → `202 {runId, sessionId, job}`, `GET /api/cron/:id/executions` |
+| Skills | `GET/POST /api/skills`, `GET/PUT/DELETE /api/skills/:name` (`403` sur `~/.agents/skills`), `POST /api/skills/sync {url}`, v9 : `POST /api/skills/install {source}`, `GET /api/skills/catalog?q=`, `GET /api/skills/:name/versions`, `POST /api/skills/:name/rollback {version}` |
+| Kanban | `GET /api/kanban`, `POST /api/kanban/boards`, `GET/PUT/DELETE /api/kanban/boards/:id`, `GET /api/kanban/tasks?boardId=&status=&assignee=`, `POST /api/kanban/tasks`, `GET/PUT/DELETE /api/kanban/tasks/:id`, `POST /api/kanban/tasks/:id/move {status, note?, by?}` |
+| Gateway | `GET /api/gateway/status`, `POST /api/gateway/:platform/toggle {enabled}` (503 si token absent), `GET/POST /api/gateway/:platform/chats`, `DELETE /api/gateway/:platform/chats/:chatId`, `POST /api/gateway/:platform/test {chatId, text}`, `POST /api/gateway/:platform/send {chatId, text}` |
+| Backup | `GET /api/backup/export` (pièce jointe JSON sans secrets), `POST /api/backup/restore` (≤ 1 MiB, `restartRequired:true`) |
+| Projets | `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/:id`, `GET /api/projects/:id/files`, `POST /api/projects/:id/files`, `GET /api/projects/:id/file?path=`, `DELETE /api/projects/:id/file?path=` |
+| Pairing (v9) | `GET /api/pairing`, `PATCH /api/pairing/config`, `POST /api/pairing/approve {platform, chatId}`, `POST /api/pairing/reject`, `DELETE /api/pairing/approved/:platform/:chatId` |
+| Mémoire (v9) | `GET/PUT /api/profiles/:name/memory[/:kind]` (kind `memory|user|soul`), `POST /api/profiles/:name/memory/curate` |
+| Analytics (v9) | `GET /api/analytics/summary?days=1..90`, `GET /api/analytics/sessions/:id`, `GET /api/logs?file=audit.log&limit=≤500` |
+| Settings | `GET/PUT /api/settings` (défauts effectifs modèle/agent/approbation + `settings.v9` : platformApprovals, platformToolsets, injectSoul) |
+
+
+Exemple
+-------
+
+
+    --- code bash ---
+    # santé (seule route publique avec /api/login)
+    curl -s http://127.0.0.1:8787/api/health        # → {"ok":true}
+    
+    # sans token → 401
+    curl -s http://127.0.0.1:8787/api/meta
+    
+    # avec token
+    curl -s -H "Authorization: Bearer $VIBECODEWEB_TOKEN" http://127.0.0.1:8787/api/meta
+    curl -s -H "Authorization: Bearer $VIBECODEWEB_TOKEN" \
+         -H "X-Requested-With: vibecodeweb" -H "Content-Type: application/json" \
+         -d '{"text":"dis juste OK"}' \
+         http://127.0.0.1:8787/api/sessions/<id>/messages   # → 202 {"runId":"..."}
