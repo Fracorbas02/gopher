@@ -13,26 +13,15 @@ Flux des requêtes
 -----------------
 
 
-    --- code ---
-    ┌─────────────┐   HTTPS :443    ┌─────────────────────┐   127.0.0.1:8787    ┌──────────────────────┐
-    │  Navigateur │ ──────────────▶ │  Reverse proxy TLS  │ ─────────────────▶ │  server.js           │
-    │  (UI web)   │                 │  (Caddy / nginx)    │   localhost only   │  node:http + auth    │
-    └─────────────┘                 └─────────────────────┘                    └──────────┬───────────┘
-           ▲                                                                                │
-           │   SSE (text/event-stream)                                                      │ spawn (args en tableau,
-           │   /api/sessions/:id/stream + /api/teams/:id/stream                              │ jamais de shell string)
-           └────────────────────────────────────────────────────────────────────────────────┤
-                                                                                            ├───────────────┐
-                                                                                            ▼               ▼ HTTPS :443 sortant
-                                                                                  ┌──────────────────┐   ┌───────────────────────────┐
-                                                                                  │  vibe CLI        │   │  API Mistral Studio       │
-                                                                                  │  (headless/ACP)   │   │  POST /v1/agents          │
-                                                                                  │  agents locaux   │   │  POST /v1/agents/completions
-                                                                                  │  ──▶ ~/.vibe     │   │  GET/DELETE /v1/agents    │
-                                                                                  └────────┬─────────┘   └───────────▲───────────────┘
-                                                                                           │ stdout NDJSON       │ Authorization: Bearer ***
-                                                                                           ▼                     │ (la clé ne quitte JAMAIS le serveur)
-                                                                  data/ : sessions.json, teams.json, tools.json (0600), runs/, audit.log
+    --- code mermaid ---
+    flowchart LR
+        NAV["Navigateur<br/>(UI web)"] -->|"HTTPS :443"| PROXY["Reverse proxy TLS<br/>(Caddy / nginx)"]
+        PROXY -->|"127.0.0.1:8787<br/>localhost only"| SRV["server.js<br/>node:http + auth"]
+        NAV <-.->|"SSE text/event-stream<br/>/api/sessions/:id/stream<br/>/api/teams/:id/stream"| SRV
+        SRV -->|"spawn args tableau,<br/>jamais de shell string"| VIBE["vibe CLI<br/>(headless / ACP)<br/>agents locaux — exécute<br/>des outils sur le VPS<br/>──▶ ~/.vibe"]
+        SRV -->|"HTTPS :443 sortant<br/>Authorization: Bearer ***<br/>(la clé ne quitte JAMAIS le serveur)"| MISTRAL["API Mistral Studio<br/>POST /v1/agents<br/>POST /v1/agents/completions<br/>GET/DELETE /v1/agents<br/>GET /v1/connectors"]
+        VIBE -->|"stdout NDJSON"| STORE[("data/ : sessions.json, teams.json,<br/>tools.json (0600), runs/, audit.log")]
+        SRV --> STORE
 
 
 Trois couches, trois responsabilités :
