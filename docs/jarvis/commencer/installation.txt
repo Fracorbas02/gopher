@@ -61,7 +61,7 @@ Depuis llama.cpp v0.7.0, le port par défaut de llama-server est 9931 et
     # MoE recommandé (3B actifs/token sur bande passante mémoire partagée)
     llama-server -m ~/models/Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf \
       -ngl 99 --jinja -fa on --port 9931 --ctx-size 16384
-    
+
     # Dense (comparaison bench)
     llama-server -m Mistral-Small-3.3-24B-Instruct.Q4_K_M.gguf \
       -ngl 99 --jinja -fa on --port 9931 --ctx-size 16384
@@ -125,7 +125,7 @@ avec python-gobject installé :
     uv sync --frozen
     # ou si uv resette le venv sans le flag :
     UV_SYSTEM_SITE_PACKAGES=true uv sync --python /usr/bin/python3
-    
+
     uv run python -c "import gi; gi.require_version('Gtk','4.0'); from gi.repository import Gtk; print('GTK', Gtk.get_major_version())"
     uv run jarvis-app
 

@@ -136,7 +136,7 @@ nom qui se faisait :
     Global
              Protocols: LLMNR=resolve -mDNS -DNSOverTLS DNSSEC=no/unsupported
       resolv.conf mode: stub
-    
+
     Link 2 (ens18)
         Current Scopes: LLMNR/IPv4 LLMNR/IPv6
              Protocols: -DefaultRoute LLMNR=resolve -mDNS -DNSOverTLS DNSSEC=no/unsupported
@@ -167,7 +167,7 @@ dns à utiliser :
     Global
              Protocols: LLMNR=resolve -mDNS -DNSOverTLS DNSSEC=no/unsupported
       resolv.conf mode: stub
-    
+
     Link 2 (ens18)
         Current Scopes: DNS LLMNR/IPv4 LLMNR/IPv6
              Protocols: +DefaultRoute LLMNR=resolve -mDNS -DNSOverTLS DNSSEC=no/unsupported
@@ -192,7 +192,7 @@ Beaucoup d'explications, mais pas beaucoup de commandes :
     --- code bash ---
     # Définition du nom de domaine de façon permanente
     sudo hostnamectl set-hostname freeipa.home.lan
-    
+
     # Vérification
     hostname -f
 

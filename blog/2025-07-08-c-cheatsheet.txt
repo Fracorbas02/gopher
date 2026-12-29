@@ -87,7 +87,7 @@ conversion implicite :
     float price = 45.95;
     int rounded_price = (int) price;
     // Le prix deviendra alors 45
-    
+
     char letter = 'A';
     int ascii_value = (int) letter;
     // ascii_value sera égal à 65
@@ -262,7 +262,7 @@ spécifiée est vraie.
 
     --- code C title="Exemple simple" ---
     int age = 20;
-    
+
     if (age >= 18) {
         printf("You are an adult.\n");
     }
@@ -421,7 +421,7 @@ la sortie :
 
     --- code C title="Exemple" ---
     int age = 25;
-    printf("I am %d years old.\n", age); 
+    printf("I am %d years old.\n", age);
     /*
     \n permet de faire un retour à la ligne
     */
@@ -462,16 +462,16 @@ des sauts de ligne restent dans le tampon d'entrée.
 
     --- code C title="Exemple" ---
     #include <stdio.h>
-    
+
     int main() {
     	int age;
     	float height;
     	char initial;
-    	
+
     	scanf("%d", &age);
     	scanf("%f", &height);
     	scanf("%c", &initial);
-    
+
     	printf("Age: %d\nHeight: %.2f m\nInitial: %c", age, height, initial);
     	return 0;
     }
@@ -590,12 +590,12 @@ au moins une fois, puis la condition sera consultée.
 
     --- code C title="Exemple de boucle do-while" ---
     int number;
-    
+
     do {
         printf("Please enter a positive number: ");
         scanf("%d", &number);
     } while (number <= 0);
-    
+
     printf("You entered: %d\n", number);
 
 Ainsi, dans ce code, on nous demandera au moins une fois de rentrer un
@@ -677,8 +677,8 @@ l'intérieur s'exécute complètement.
 
 
     --- code C title="Résultat" ---
-    0,0 0,1 0,2 
-    1,0 1,1 1,2 
+    0,0 0,1 0,2
+    1,0 1,1 1,2
 
 
 
@@ -789,7 +789,7 @@ question petit à petit.
         if (n <= 1) {
             return 1;
         }
-        
+
         // Recursive case: n! = n * (n-1)!
         return n * factorial(n - 1);
     }
@@ -856,7 +856,7 @@ de la manière suivante :
     --- code c title="modification de la valeur d'un tableau" ---
     // Définition du tableau
     int numbers[5] = {10, 20, 30, 40, 50};
-    // On change le troisième élément 
+    // On change le troisième élément
     numbers[2] = 35;
 
 
@@ -872,7 +872,7 @@ permettent de représenter des dimensions.
     --- code c title="Déclarer un tableaux à deux dimensions" ---
     int matrix[3][4];
     // on déclarre 3 colonnes et 4 lignes
-    
+
     int matrix[3][4] = {
         {1, 2, 3, 4},    // Première ligne
         {5, 6, 7, 8},    // Seconde ligne
@@ -885,13 +885,13 @@ donner les coordonnées pour accéder à la dite donnée :
 
 
     --- code c title="Accéder aux données de tableaux multidimentionnels" ---
-    int value = matrix[1][2];  
+    int value = matrix[1][2];
     // On accède à la ligne 1, colonne 2 (La valeur sera 7)
 
 
 
     --- code c title="Modifier des valeurs d'un tableau multidimentionnel" ---
-    matrix[0][3] = 100;  
+    matrix[0][3] = 100;
     // Modifie l'élément à la ligne 0, colonne 3 par la valuer 100
 
 

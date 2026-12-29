@@ -97,10 +97,10 @@ Exemples :
     --- code bash ---
     # Conteneur éphémère, sortie redirigée vers le terminal
     docker run --rm alpine echo "hello"
-    
+
     # Shell interactif dans un conteneur Debian
     docker run --rm -it debian:12 bash
-    
+
     # Serveur nginx en arrière-plan, port 8080 de l'hôte vers 80 du conteneur
     docker run -d --name web -p 8080:80 nginx:1.27
 

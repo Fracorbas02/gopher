@@ -203,13 +203,13 @@ Puis un service systemd qui charge le module après le boot :
     Description=Delay amdgpu module loading until boot is stable
     After=graphical.target
     Wants=graphical.target
-    
+
     [Service]
     Type=oneshot
     ExecStartPre=/bin/sleep 3
     ExecStart=/sbin/modprobe amdgpu
     RemainAfterExit=yes
-    
+
     [Install]
     WantedBy=multi-user.target
 
@@ -372,8 +372,10 @@ symptômes avec des configs différentes :
 - GitHub ublue-os/bazzite#4164
   (https://github.com/ublue-os/bazzite/issues/4164) — RX 9070 XT, SMU
   mismatch, system hang total
-- GitHub ROCm/ROCm#6155 (https://github.com/ROCm/ROCm/issues/6155) —
-  mismatch firmware persiste avec noyaux récents
+- GitHub ROCm/legacy-rocm-build#6155
+  (https://github.com/ROCm/legacy-rocm-build/issues/6155) — mismatch
+  firmware persiste avec noyaux récents (issue transférée/archivée, le
+  repo ROCm original renvoie 404)
 
 Le thread Arch Linux le plus complet (#311769
 (https://bbs.archlinux.org/viewtopic.php?id=311769)) montre un

@@ -1,0 +1,379 @@
+==============
+SIP ALG et NAT
+==============
+
+
+SIP ALG ET NAT
+==============
+
+Pages de la même catégorie : Protocole · Sécurité.
+
+
+Une petite définition
+---------------------
+
+Un ALG (Application Level Gateway) est un intermédiaire qui comprend un
+protocole applicatif et peut modifier son contenu pour le faire
+traverser un NAT. La RFC 2663, section 2.9
+(https://www.rfc-editor.org/rfc/rfc2663#section-2.9) décrit notamment un
+ALG comme un agent de traduction capable d'interagir avec le NAT, de
+modifier le payload applicatif et d'ajouter des états de session.
+
+Avec SIP, ce payload peut contenir des adresses IP et des ports dans :
+
+* l'en-tête Via, qui participe au chemin de retour des réponses ;
+* l'en-tête Contact, qui indique où joindre l'utilisateur ;
+* le SDP, notamment les lignes c= pour l'adresse de connexion et m= pour
+  le port du média.
+
+Un SIP ALG peut donc réécrire ces informations et ouvrir dynamiquement
+des passages pour le média. C'est utile sur le papier, mais cela ajoute
+une seconde couche de traitement à côté du NAT, du firewall, du PBX ou
+du SBC. Sources : RFC 2663 (https://www.rfc-editor.org/rfc/rfc2663), RFC
+3261 (https://www.rfc-editor.org/rfc/rfc3261) et RFC 8866
+(https://www.rfc-editor.org/rfc/rfc8866).
+
+
+    --- code mermaid ---
+    flowchart LR
+        U["Téléphone ou PBX"] -->|"SIP + SDP"| R["Routeur / firewall<br/>NAT + ALG éventuel"]
+        R -->|"Signalisation traduite"| P["Proxy / opérateur SIP"]
+        U -->|"RTP : ports négociés dans le SDP"| R
+        R -->|"Média"| P
+
+
+
+Pourquoi ça peut casser ?
+-------------------------
+
+Selon son type, le NAT modifie les adresses IP et parfois les ports
+TCP/UDP. SIP et SDP transportent aussi des adresses dans le contenu des
+messages : le NAT seul ne suffit donc pas toujours à rendre ces
+informations joignables de l'autre côté. C'est précisément le problème
+que les ALG applicatifs cherchent à résoudre, comme l'explique la RFC
+2663 (https://www.rfc-editor.org/rfc/rfc2663#section-2.9).
+
+Les problèmes apparaissent notamment lorsque le payload est réécrit
+incorrectement ou lorsque plusieurs équipements essaient de gérer la
+même translation :
+
+* le téléphone ou le PBX annonce déjà une adresse externe ;
+* le SBC ou le proxy applique sa propre gestion du NAT ;
+* le routeur réécrit encore le Contact, le Via ou le SDP ;
+* le firewall ouvre des ports à partir d'une version du SDP qui ne
+  correspond plus à celle reçue par l'autre extrémité.
+
+Cisco documente un cas où l'inspection SIP d'un ASA insère son adresse
+dans le SDP ou les en-têtes SIP, avec des échecs d'appel et des flux
+audio ou vidéo unidirectionnels : Troubleshoot Media Failure for Calls
+Over Expressways When SIP Inspection Is Turned On
+(https://www.cisco.com/c/en/us/support/docs/unified-communications/telepresence-video-communication-server-vcs/214282-troubleshoot-media-failure-for-calls-ove.html).
+
+
+>>> NOTE : Un ALG n'est pas mauvais par nature
+Il peut être nécessaire dans des architectures anciennes ou très
+spécifiques. Netgate indique par exemple que son package siproxd ne doit
+être utilisé que si un PBX distant impose absolument un port source 5060
+statique, et pas lorsque le PBX est local : Netgate — Siproxd package
+(https://docs.netgate.com/pfsense/en/latest/packages/siproxd.html).
+
+
+
+Les symptômes à ne pas confondre
+--------------------------------
+
+| Symptôme | Piste ALG/NAT | Autres causes à vérifier |
+| --- | --- | --- |
+| L'enregistrement réussit puis le téléphone devient injoignable | `Contact` privé ou réécrit incorrectement, entrée NAT expirée | Durée `expires`, keep-alive, redémarrage du téléphone, politique du registrar |
+| L'appel s'établit mais l'audio est absent ou unidirectionnel | Adresse `c=` ou port `m=` incohérent, translation RTP incorrecte | Firewall, routage asymétrique, ports RTP, perte de paquets, codecs |
+| Les `INVITE` sont retransmis sans réponse | `Via`, `received`/`rport` ou chemin de retour incorrect | Perte réseau, firewall, proxy ou PBX indisponible |
+| L'appel tombe après une durée relativement régulière | État NAT ou session SIP expiré | Timers SIP, `Session-Expires`, timeout UDP, keep-alive absent |
+| Le SIP en clair fonctionne mais pas SIP over TLS | L'ALG ne peut pas lire ni réécrire un payload qu'il ne termine pas en TLS | Certificat, nom d'hôte, port `5061`, routage et configuration du PBX |
+
+Ces symptômes sont des indices, pas des preuves. La documentation
+Netgate rappelle aussi que la réécriture du port source RTP peut
+provoquer de l'audio unidirectionnel avec certains fournisseurs, et que
+des déconnexions aléatoires peuvent venir des timeouts UDP : Configuring
+NAT for VoIP Phones
+(https://docs.netgate.com/pfsense/en/latest/recipes/nat-voip-phones.html).
+
+Pour le retour des réponses SIP derrière un NAT, le paramètre rport
+permet au client de demander une réponse vers l'adresse IP et le port
+source réellement observés, plutôt que vers le seul port écrit dans le
+Via. Voir la RFC 3581 (https://www.rfc-editor.org/rfc/rfc3581). Le
+paramètre received est, lui, décrit par la RFC 3261
+(https://www.rfc-editor.org/rfc/rfc3261).
+
+
+DIAGNOSTIQUER SANS DEVINER
+==========================
+
+
+1. Préparer un laboratoire reproductible
+----------------------------------------
+
+Travailler uniquement sur des équipements et des comptes de test que
+vous possédez. Prévoir :
+
+* un téléphone ou softphone de test et un PBX/proxy de test ;
+* un routeur ou firewall administrable entre les deux ;
+* la possibilité de capturer des deux côtés du routeur ;
+* une fenêtre de maintenance, car réinitialiser des états NAT ou des
+  sessions peut couper des appels ;
+* un appel de test reproductible et son heure approximative.
+
+Exemple d'adressage uniquement documentaire :
+
+| Équipement | Adresse d'exemple |
+| --- | --- |
+| Téléphone du laboratoire | `10.0.0.10` |
+| Interface LAN du routeur | `10.0.0.1` |
+| Interface WAN du routeur | `192.0.2.1` |
+| PBX distant de test | `198.51.100.20` |
+
+Les réseaux 192.0.2.0/24 et 198.51.100.0/24 sont réservés à la
+documentation par la RFC 5737 (https://www.rfc-editor.org/rfc/rfc5737).
+Remplacer toutes ces valeurs par celles de votre propre lab avant toute
+capture.
+
+
+2. Capturer des deux côtés du routeur
+-------------------------------------
+
+Le schéma de mesure est le suivant :
+
+
+    --- code text ---
+    Téléphone ---- capture LAN ---- [ NAT / ALG / firewall ] ---- capture WAN ---- PBX
+
+
+La documentation Netgate précise qu'une capture voit le trafic avant les
+traitements firewall/NAT lorsqu'il entre sur une interface, et après ces
+traitements lorsqu'il en sort. Le point de capture doit donc être noté
+pour interpréter les différences : Packet Capturing — Capture frame of
+reference
+(https://docs.netgate.com/pfsense/en/latest/diagnostics/packetcapture/index.html#capture-frame-of-reference)
+et Selecting the Proper Interface
+(https://docs.netgate.com/pfsense/en/latest/diagnostics/packetcapture/interface.html).
+
+Sur un routeur Linux de laboratoire, deux terminaux peuvent par exemple
+exécuter les commandes suivantes après remplacement de toutes les
+valeurs par celles du lab :
+
+
+    --- code bash ---
+    # Terminal 1 — côté téléphone
+    sudo tcpdump -i lan0 -nn -s0 -w sip-lan.pcap 'host 10.0.0.10 and host 198.51.100.20'
+
+
+
+    --- code bash ---
+    # Terminal 2 — côté opérateur, après NAT
+    sudo tcpdump -i wan0 -nn -s0 -w sip-wan.pcap 'host 192.0.2.1 and host 198.51.100.20'
+
+
+Capturer tout le trafic entre ces deux hôtes permet de ne pas manquer
+les ports RTP négociés dynamiquement. Référence pour l'outil : man 8
+tcpdump (https://man7.org/linux/man-pages/man8/tcpdump.8.html).
+
+
+>>> ATTENTION : Confidentialité des captures
+Une capture peut contenir des identifiants, des numéros, des adresses,
+des métadonnées et parfois le contenu des appels. La réaliser uniquement
+sur son propre laboratoire, limiter sa durée, protéger le fichier et ne
+jamais committer le .pcap ni ses secrets.
+
+
+Reproduire ensuite un seul appel de test et relever son Call-ID. Dans
+Wireshark, le filtre d'affichage suivant aide à retrouver la
+signalisation et le média en clair dans un lab :
+
+
+    --- code text ---
+    sip || sdp || rtp
+
+
+Avec TLS ou SRTP, le contenu chiffré n'est pas lisible sans les clés
+appropriées ; ne pas partager ces clés ou les captures sensibles pour «
+simplifier » le diagnostic.
+
+
+3. Comparer le même appel sur les deux captures
+-----------------------------------------------
+
+Retrouver le même Call-ID, puis comparer les éléments dans l'ordre :
+
+| Élément | Ce qu'il faut comparer |
+| --- | --- |
+| En-têtes IP/UDP/TCP | Les translations d'adresse et de port effectivement appliquées par le NAT |
+| Ligne de requête et codes de réponse | `INVITE`, `REGISTER`, `200 OK`, `401`, `403`, `404`, `408`, `486`, etc. |
+| `Via` | Valeur `sent-by`, paramètre `received` et éventuel `rport` |
+| `Contact` | Hôte et port annoncés avant et après le routeur |
+| SDP `c=` | Adresse où l'autre extrémité est censée envoyer le média |
+| SDP `m=` | Port et profil de transport négociés |
+| `Content-Length` | Cohérence avec le corps après une éventuelle réécriture du payload |
+| Flux RTP/SRTP | Adresses et ports réellement observés dans chaque sens par rapport au SDP |
+
+Sources pour les champs : RFC 3261
+(https://www.rfc-editor.org/rfc/rfc3261), RFC 3581
+(https://www.rfc-editor.org/rfc/rfc3581) et RFC 8866
+(https://www.rfc-editor.org/rfc/rfc8866).
+
+
+- Comment interpréter les différences
+
+| Observation | Interprétation à vérifier |
+| --- | --- |
+| Seuls les en-têtes IP et les ports changent | NAT sans réécriture applicative visible ; vérifier ensuite si les adresses présentes dans le payload sont joignables |
+| Le `Contact` ou le SDP change vers l'adresse publique du routeur | Réécriture possible de l'ALG ; ce n'est correct que si le mapping NAT correspondant existe et est joignable |
+| Les champs sont réécrits de manière incohérente entre `Contact`, SDP et état NAT | Forte piste de conflit ALG/NAT/PBX/SBC |
+| Aucun paquet n'apparaît sur WAN | Commencer par DNS, ARP, routage et firewall local plutôt que par le SDP |
+| La réponse apparaît sur WAN mais pas sur LAN | Vérifier le NAT retour, le firewall et le chemin `Via`/`received`/`rport` |
+| Le SIP passe dans les deux sens mais un seul flux RTP est observé | Comparer le SDP négocié aux flux réels, puis examiner NAT et firewall média |
+| Le problème disparaît après désactivation de l'ALG | Indice fort, mais vérifier que la réinitialisation des sessions ou un autre changement n'explique pas à lui seul le résultat |
+
+
+>>> NOTE : Une réécriture n'est pas forcément une faute
+Un ALG qui remplace une adresse privée par une adresse publique
+cohérente fait exactement le travail pour lequel il a été conçu. Le
+défaut est une réécriture incorrecte, incomplète ou concurrencée par un
+autre mécanisme, pas toute modification du payload.
+
+
+
+4. Arbre de décision simplifié
+------------------------------
+
+
+    --- code mermaid ---
+    flowchart TD
+        A["Symptôme SIP ou média"] --> B{"Le paquet sort-il sur WAN ?"}
+        B -- "Non" --> C["DNS, ARP, routage ou firewall local"]
+        B -- "Oui" --> D{"La réponse revient-elle sur WAN ?"}
+        D -- "Non" --> E["Opérateur, routage retour ou firewall"]
+        D -- "Oui" --> F{"Arrive-t-elle sur LAN ?"}
+        F -- "Non" --> G["NAT retour, Via, received ou rport"]
+        F -- "Oui" --> H{"Contact et SDP sont-ils cohérents et joignables ?"}
+        H -- "Non" --> I["Conflit ALG, NAT, PBX ou SBC"]
+        H -- "Oui" --> J{"Le média suit-il le SDP dans les deux sens ?"}
+        J -- "Non" --> K["Firewall, NAT média, ports ou timeout"]
+        J -- "Oui" --> L["Codecs, pertes, gigue et journaux du PBX"]
+
+
+Cet arbre décrit le cas simplifié d'un appel sortant ; pour un appel
+entrant, inverser la logique LAN/WAN. C'est une aide construite à partir
+de la méthode de capture différentielle et des champs définis par les
+RFC ; il ne remplace pas les journaux propres à chaque constructeur.
+
+
+5. Faire un test A/B propre
+---------------------------
+
+1. Sauvegarder la configuration et réaliser une capture de référence.
+2. Ne changer qu'une seule variable : par exemple désactiver
+   l'inspection SIP ou la traduction SDP dans le laboratoire.
+3. Traiter les anciens états explicitement. Selon l'équipement, il peut
+   être nécessaire de supprimer les anciennes sessions NAT ou de
+   réenregistrer le téléphone. Netgate documente une réinitialisation
+   des états pour un PBX, et Fortinet avertit que la suppression des
+   sessions SIP peut terminer les appels actifs : Netgate — NAT for a
+   VoIP PBX
+   (https://docs.netgate.com/pfsense/en/latest/recipes/nat-voip-pbx.html)
+   et Fortinet — SIP ALG and SIP session helper
+   (https://docs.fortinet.com/document/fortigate/7.6.4/administration-guide/147933/sip-alg-and-sip-session-helper).
+4. Rejouer exactement le même test : enregistrement entrant et sortant,
+   appel dans les deux sens, audio dans les deux sens, puis raccrochage.
+5. Recommencer après redémarrage ou nouvel enregistrement afin de
+   vérifier que le résultat ne dépend pas d'un ancien état NAT.
+6. Restaurer la configuration si le test n'apporte aucune amélioration
+   ou dégrade un autre flux.
+
+
+6. Choisir la remédiation selon la cause
+----------------------------------------
+
+| Cause confirmée | Piste de correction | Précaution |
+| --- | --- | --- |
+| L'ALG réécrit incorrectement le SIP ou le SDP | Désactiver l'ALG, l'inspection SIP ou la traduction SDP selon la documentation du constructeur | Vérifier que le PBX/SBC et le NAT prennent correctement le relais |
+| Le PBX distant impose un port source précis | Utiliser une règle NAT ou un proxy SIP spécifique et documenté | Ne pas généraliser le port statique `5060` à tout le trafic ; Netgate déconseille cette configuration par défaut |
+| Les entrées NAT UDP expirent trop vite | Ajuster les keep-alive, le réenregistrement ou les timeouts avec l'opérateur | Une valeur de 20–30 s est citée par Netgate comme piste, pas comme réglage universel |
+| Un PBX local joint un trunk distant | Configurer son adresse externe, ses réseaux locaux, le NAT sortant et les redirections entrantes | Restreindre les sources aux adresses du trunk lorsque elles sont connues |
+| SIP over TLS traverse un ALG qui attend du SIP en clair | Conserver TLS sur chaque saut requis et configurer la traversée NAT sur les extrémités ou le SBC | Ne pas désactiver la validation des certificats pour contourner le problème |
+| Plusieurs équipements traduisent la même session | Choisir un seul responsable de la translation et aligner les autres équipements | Tester les appels entrants et sortants après chaque changement |
+
+Pour les architectures qui supportent ICE/STUN/TURN, notamment certaines
+architectures WebRTC, ces mécanismes peuvent fournir une autre méthode
+de traversée du NAT. Ils ne se transposent pas automatiquement à tous
+les téléphones SIP : voir RFC 8445 — ICE
+(https://www.rfc-editor.org/rfc/rfc8445), RFC 8489 — STUN
+(https://www.rfc-editor.org/rfc/rfc8489) et RFC 8656 — TURN
+(https://www.rfc-editor.org/rfc/rfc8656).
+
+
+7. Ne pas créer une faille en réparant
+--------------------------------------
+
+Désactiver une inspection ou ouvrir des flux ne doit pas se traduire par
+une exposition générale du PBX :
+
+* conserver un firewall avec des règles aussi restrictives que possible
+  ;
+* limiter les trunks SIP aux pairs autorisés lorsque leurs adresses sont
+  connues ;
+* ne pas ouvrir 5060, 5061 ou toute la plage RTP à Internet « pour
+  tester » ;
+* privilégier TLS et SRTP lorsque l'architecture le permet ;
+* journaliser les changements et surveiller les tentatives
+  d'enregistrement et les destinations anormales.
+
+Ces mesures rejoignent la page Sécurité, les catégories OWASP A01 —
+Broken Access Control
+(https://owasp.org/Top10/2021/A01_2021-Broken_Access_Control/) et A05 —
+Security Misconfiguration
+(https://owasp.org/Top10/2021/A05_2021-Security_Misconfiguration/),
+ainsi que le guide de l'ANSSI sur la téléphonie sur IP
+(https://messervices.cyber.gouv.fr/documents-guides/NP_securiser_ToIP_NoteTech-v1.pdf).
+
+
+Exemples par constructeur
+-------------------------
+
+* Cisco ASA : la documentation Cisco montre comment inspect sip peut
+  modifier les en-têtes et le SDP, et donne une procédure de
+  désactivation pour son cas Expressway. À adapter uniquement à la
+  version et à l'architecture concernées : Cisco — Media Failure When
+  SIP Inspection Is Turned On
+  (https://www.cisco.com/c/en/us/support/docs/unified-communications/telepresence-video-communication-server-vcs/214282-troubleshoot-media-failure-for-calls-ove.html).
+* pfSense / Netgate : les recettes distinguent téléphone derrière NAT et
+  PBX local avec trunk distant. Elles couvrent aussi le port statique,
+  les timeouts et siproxd : VoIP Phones
+  (https://docs.netgate.com/pfsense/en/latest/recipes/nat-voip-phones.html),
+  VoIP PBX
+  (https://docs.netgate.com/pfsense/en/latest/recipes/nat-voip-pbx.html)
+  et Siproxd
+  (https://docs.netgate.com/pfsense/en/latest/packages/siproxd.html).
+* FortiGate / Fortinet : la documentation distingue le SIP ALG du
+  session helper et donne des indicateurs de session pour savoir quel
+  mécanisme traite le flux. Elle avertit aussi que la suppression des
+  sessions peut couper les appels : SIP ALG and SIP session helper
+  (https://docs.fortinet.com/document/fortigate/7.6.4/administration-guide/147933/sip-alg-and-sip-session-helper).
+
+
+Références principales
+----------------------
+
+* RFC 2663 — NAT Terminology and Considerations
+  (https://www.rfc-editor.org/rfc/rfc2663), notamment la section 2.9 sur
+  les ALG ;
+* RFC 3261 — SIP (https://www.rfc-editor.org/rfc/rfc3261) ;
+* RFC 3581 — SIP Symmetric Response Routing avec rport
+  (https://www.rfc-editor.org/rfc/rfc3581) ;
+* RFC 8866 — SDP (https://www.rfc-editor.org/rfc/rfc8866) ;
+* Netgate — captures de paquets
+  (https://docs.netgate.com/pfsense/en/latest/diagnostics/packetcapture/index.html)
+  ;
+* Cisco — échecs média avec inspection SIP
+  (https://www.cisco.com/c/en/us/support/docs/unified-communications/telepresence-video-communication-server-vcs/214282-troubleshoot-media-failure-for-calls-ove.html)
+  ;
+* Fortinet — SIP ALG and SIP session helper
+  (https://docs.fortinet.com/document/fortigate/7.6.4/administration-guide/147933/sip-alg-and-sip-session-helper).

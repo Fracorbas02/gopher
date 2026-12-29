@@ -135,7 +135,7 @@ périphérique.
         K --> S[Steam<br/>lit les rapports bruts]
         S -->|via uinput| V[Périphérique virtuel<br/>« Steam Virtual Gamepad »]
         V --> G[Le jeu voit une<br/>vraie manette Xbox-like]
-        
+
         style HW fill:#1f5582,stroke:#fff,color:#fff
         style S fill:#aa6b00,stroke:#fff,color:#fff
         style V fill:#5d4a76,stroke:#fff,color:#fff

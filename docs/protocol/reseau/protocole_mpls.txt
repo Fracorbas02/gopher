@@ -88,8 +88,8 @@ ip route :
 
     --- code ---
     # Exemple avec des routes vmware sous Linux
-    192.168.0.0/24 dev vmnet1 proto kernel scope link src 192.168.0.1 
-    192.168.2.0/24 dev vmnet8 proto kernel scope link src 192.168.2.1 
+    192.168.0.0/24 dev vmnet1 proto kernel scope link src 192.168.0.1
+    192.168.2.0/24 dev vmnet8 proto kernel scope link src 192.168.2.1
 
 Dans le fonctionnement de base, le routeur (ou votre PC) doit recevoir
 votre paquet, et se dire, vous voulez aller vers 142.250.201.3 (IP de

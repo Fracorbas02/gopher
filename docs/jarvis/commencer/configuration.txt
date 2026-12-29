@@ -69,7 +69,7 @@ pas, le CLI et l'app les lancent automatiquement avec le GGUF indiqué.
     # extra_args = ["-ngl", "99"]
     # device = "Vulkan1"                            # nom ggml (llama-server --list-devices) -> --device
     # env = { "CUDA_VISIBLE_DEVICES" = "1" }
-    
+
     # --- Variante Voxtral Mini 4B Realtime (llama-server + mmproj) ---
     # [voice.stt]
     # binary = "llama-server"
@@ -79,7 +79,7 @@ pas, le CLI et l'app les lancent automatiquement avec le GGUF indiqué.
     # Voxtral Realtime = DEUX GGUF : décodeur texte (-m) + encodeur audio (--mmproj).
     # Si le mmproj*.gguf est dans le même dossier que le modèle, il est ajouté
     # automatiquement ; sinon via extra_args. Nécessite llama.cpp >= b11675 (v0.8.0).
-    
+
     [voice.tts]
     binary = "llama-server"                         # sert POST /v1/audio/speech et POST /tts
     base_url = "http://127.0.0.1:9932"
@@ -94,7 +94,7 @@ Lancement manuel équivalent :
     --- code sh ---
     # STT whisper.cpp
     whisper-server --host 127.0.0.1 --port 8178 -m ~/models/stt/Q4_K_M.gguf -ngl 99
-    
+
     # STT Voxtral Realtime (llama.cpp >= v0.8.0)
     llama-server -m ~/models/stt/Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf \
       --mmproj ~/models/stt/mmproj-Voxtral-Mini-4B-Realtime-2602-BF16.gguf \
@@ -102,7 +102,7 @@ Lancement manuel équivalent :
     # ex. téléchargement : hf download ggml-org/Voxtral-Mini-4B-Realtime-2602-GGUF \
     #   Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf mmproj-Voxtral-Mini-4B-Realtime-2602-BF16.gguf \
     #   --local-dir ~/models/stt/
-    
+
     # TTS local
     llama-server -m ~/models/tts/voxtral-4b-tts-q4_k.gguf \
       --host 127.0.0.1 --port 9932 -ngl 99 --jinja -fa on

@@ -1,0 +1,360 @@
+=============================
+Sécurité de SIP et de la VoIP
+=============================
+
+
+SÉCURITÉ DE SIP ET DE LA VOIP
+=============================
+
+Pages de la même catégorie : Protocole · SIP ALG et NAT.
+
+
+Quel est le modèle de menaces ?
+-------------------------------
+
+Une infrastructure SIP manipule plusieurs actifs à protéger :
+
+* les identifiants et réponses d'authentification ;
+* les métadonnées de communication : appelant, appelé, horaires,
+  adresses IP et identifiants des équipements ;
+* le SDP, qui révèle notamment les adresses et ports du média ;
+* le contenu des appels transporté par RTP ou SRTP ;
+* l'intégrité des enregistrements et des routages ;
+* la disponibilité du PBX, du proxy ou du SBC ;
+* les droits d'appel, dont l'utilisation peut avoir un coût financier.
+
+La RFC 3261 décrit déjà plusieurs menaces : détournement
+d'enregistrement, usurpation de serveur, modification des corps de
+messages, destruction de session et déni de service avec amplification.
+Voir la RFC 3261, section 26.1
+(https://www.rfc-editor.org/rfc/rfc3261#section-26.1).
+
+
+Les mécanismes de protection et leurs limites
+---------------------------------------------
+
+| Mécanisme | Apport | Limite importante |
+| --- | --- | --- |
+| **SIP over TLS** | Confidentialité, intégrité et authentification du serveur sur chaque saut TLS correctement validé. | TLS SIP est strictement **hop-by-hop** dans le modèle de la RFC 3261 : un proxy qui termine TLS peut lire la signalisation. TLS SIP ne chiffre pas RTP. |
+| **Digest SIP** | Authentification par défi-réponse sans transmettre directement le mot de passe dans la requête. | Digest n'apporte pas la confidentialité du corps SIP et protège imparfaitement les en-têtes. La RFC 8760 ajoute SHA-256 et SHA-512/256 pour remplacer MD5, sous réserve du support des deux extrémités. |
+| **SRTP / SRTCP** | Confidentialité, authentification des messages et protection contre le rejeu pour RTP/RTCP. | SRTP ne définit pas à lui seul la gestion des clés ; il faut un mécanisme d'échange de clés. |
+| **DTLS-SRTP** | Établit les clés SRTP avec DTLS et utilise des empreintes de certificats échangées dans SDP. | L'intégrité de la signalisation qui transporte ces empreintes est essentielle pour lier le média à la session authentifiée. |
+| **STIR / PASSporT** | Signature cryptographique de l'identité d'origine de certaines requêtes SIP. | Ce mécanisme ne chiffre ni la signalisation ni le média et ne remplace pas l'authentification ou l'autorisation du compte. |
+
+Sources : RFC 3261 (https://www.rfc-editor.org/rfc/rfc3261), sections
+26.2 à 26.4 ; RFC 8760 (https://www.rfc-editor.org/rfc/rfc8760) ; RFC
+3711 (https://www.rfc-editor.org/rfc/rfc3711) ; RFC 5763
+(https://www.rfc-editor.org/rfc/rfc5763) et RFC 5764
+(https://www.rfc-editor.org/rfc/rfc5764) ; RFC 8224
+(https://www.rfc-editor.org/rfc/rfc8224) et RFC 8225
+(https://www.rfc-editor.org/rfc/rfc8225).
+
+
+Menace 1 — Écoute et modification des échanges en clair
+-------------------------------------------------------
+
+Risque. Sans TLS, la signalisation SIP et le SDP peuvent être lus par un
+acteur capable de capturer le trafic. Sans SRTP, le média RTP peut
+également être exposé. Cela correspond notamment à CWE-319 — Cleartext
+Transmission of Sensitive Information
+(https://cwe.mitre.org/data/definitions/319.html) et à MITRE ATT&CK
+T1040 — Network Sniffing (https://attack.mitre.org/techniques/T1040/).
+La catégorie OWASP A02:2021 — Cryptographic Failures
+(https://owasp.org/Top10/2021/A02_2021-Cryptographic_Failures/) couvre
+aussi les transmissions sensibles en clair.
+
+Impact. Divulgation des métadonnées et du contenu des appels, mais aussi
+modification de messages ou du SDP si l'attaquant peut se placer en
+intermédiaire. Cette dernière famille est associée à CWE-345 —
+Insufficient Verification of Data Authenticity
+(https://cwe.mitre.org/data/definitions/345.html) et à ATT&CK T1557 —
+Adversary-in-the-Middle (https://attack.mitre.org/techniques/T1557/).
+
+Preuve de concept conceptuelle — laboratoire uniquement. Sur un réseau
+de test que vous possédez, comparer une capture de test en SIP/RTP clair
+avec la même capture après activation de TLS et SRTP. Le résultat
+attendu est que le contenu SIP/SDP et le média ne soient plus lisibles
+dans le second cas ; les adresses IP et certaines métadonnées réseau
+restent observables.
+
+Remédiation. Exiger TLS sur chaque saut concerné, valider la chaîne et
+le nom d'hôte des certificats, puis protéger le média avec SRTP et un
+mécanisme authentifié d'échange de clés, par exemple DTLS-SRTP. Suivre
+les recommandations TLS/DTLS du BCP 195
+(https://www.rfc-editor.org/info/bcp195) et vérifier la configuration
+réelle plutôt que le seul numéro de port.
+
+
+Menace 2 — Brute force et compromission d'un compte SIP
+-------------------------------------------------------
+
+Risque. Un registrar ou un proxy exposé, des secrets faibles, par défaut
+ou réutilisés, et l'absence de limitation des tentatives facilitent les
+attaques par devinette ou password spraying. Références : CWE-307
+(https://cwe.mitre.org/data/definitions/307.html), CWE-521
+(https://cwe.mitre.org/data/definitions/521.html), ATT&CK T1110 — Brute
+Force (https://attack.mitre.org/techniques/T1110/) et OWASP A07:2021 —
+Identification and Authentication Failures
+(https://owasp.org/Top10/2021/A07_2021-Identification_and_Authentication_Failures/).
+
+Impact. Prise de contrôle d'un compte, enregistrement d'un équipement
+non légitime, usurpation d'identité et émission d'appels avec les droits
+de la victime. L'utilisation des identifiants valides est décrite par
+ATT&CK T1078 — Valid Accounts
+(https://attack.mitre.org/techniques/T1078/).
+
+Preuve de concept conceptuelle — laboratoire uniquement. Utiliser un
+compte de test avec un mauvais secret et vérifier que les échecs 401/407
+sont journalisés, que la limitation s'active et qu'une alerte est
+générée. Ne jamais tester des comptes réels ou ceux d'un tiers.
+
+Remédiation. Utiliser des secrets longs, uniques et stockés dans un
+coffre ; activer SHA-256 ou SHA-512/256 lorsque le serveur et les
+clients les supportent ; limiter les tentatives par source et par compte
+; restreindre les sources autorisées ; désactiver les comptes inutilisés
+; protéger les interfaces d'administration par MFA ; alerter sur une
+série d'échecs suivie d'un succès.
+
+
+Menace 3 — Détournement d'enregistrement et usurpation d'identité
+-----------------------------------------------------------------
+
+Risque. Un REGISTER insuffisamment authentifié ou autorisé peut modifier
+le Contact associé à une AOR. La RFC 3261 nomme ce scénario Registration
+Hijacking. La seule présence d'un nom affiché ou d'une URI dans From ne
+constitue pas une preuve cryptographique de l'identité. Références : RFC
+3261, section 26.1.1
+(https://www.rfc-editor.org/rfc/rfc3261#section-26.1.1), CWE-290 —
+Authentication Bypass by Spoofing
+(https://cwe.mitre.org/data/definitions/290.html) et CWE-345
+(https://cwe.mitre.org/data/definitions/345.html).
+
+Impact. Redirection des appels vers un équipement contrôlé par
+l'attaquant, interception de communications et usurpation d'identité.
+
+Preuve de concept conceptuelle — laboratoire uniquement. Depuis une
+source de test non autorisée, tenter de modifier le Contact d'un compte
+fictif et vérifier que la politique refuse l'opération et produit une
+alerte.
+
+Remédiation. Authentifier et autoriser chaque modification
+d'enregistrement, journaliser les changements de Contact, protéger le
+service de localisation et utiliser TLS. STIR/PASSporT peut renforcer la
+vérification de l'identité d'origine dans les déploiements qui le
+supportent, sans remplacer ces contrôles.
+
+
+Menace 4 — Fraude aux appels et autorisation excessive
+------------------------------------------------------
+
+Risque. Un compte légitime compromis, ou simplement trop privilégié,
+peut appeler des destinations internationales ou surtaxées. Authentifier
+un utilisateur ne définit pas ce qu'il a le droit de faire. Références :
+CWE-862 — Missing Authorization
+(https://cwe.mitre.org/data/definitions/862.html), CWE-863 — Incorrect
+Authorization (https://cwe.mitre.org/data/definitions/863.html), OWASP
+A01:2021 — Broken Access Control
+(https://owasp.org/Top10/2021/A01_2021-Broken_Access_Control/) et ATT&CK
+T1078 (https://attack.mitre.org/techniques/T1078/).
+
+Impact. Fraude financière, indisponibilité des lignes et atteinte à la
+réputation de l'organisation.
+
+Preuve de concept conceptuelle — laboratoire uniquement. Avec un compte
+de test, vérifier qu'une destination de laboratoire autorisée passe et
+qu'une catégorie de destination interdite est refusée, sans utiliser de
+véritable numéro surtaxé.
+
+Remédiation. Appliquer une politique de refus par défaut, une liste de
+destinations autorisées, des limites d'appels simultanés et de vélocité,
+ainsi que des alertes sur les CDR (Call Detail Records). Réconcilier
+régulièrement les CDR internes avec la facturation de l'opérateur.
+
+
+Menace 5 — Déni de service et épuisement des ressources
+-------------------------------------------------------
+
+Risque. Une rafale de REGISTER ou d'INVITE, des messages malformés ou
+une gestion insuffisante des connexions peuvent épuiser CPU, mémoire,
+sockets ou files de traitement. Références : RFC 3261, section 26.1.5
+(https://www.rfc-editor.org/rfc/rfc3261#section-26.1.5), CWE-400
+(https://cwe.mitre.org/data/definitions/400.html), CWE-770
+(https://cwe.mitre.org/data/definitions/770.html), ATT&CK T1498 —
+Network Denial of Service (https://attack.mitre.org/techniques/T1498/)
+et T1499 — Endpoint Denial of Service
+(https://attack.mitre.org/techniques/T1499/).
+
+Impact. Indisponibilité du service, appels impossibles ou interrompus et
+dégradation pour les utilisateurs légitimes.
+
+Preuve de concept conceptuelle — laboratoire uniquement. Dans un lab
+isolé, exécuter un scénario de charge limité et convenu avec des outils
+que vous possédez, puis vérifier les limites, les alarmes et le
+rétablissement du service. Ne jamais appliquer ce scénario à une cible
+publique ou appartenant à un tiers sans autorisation écrite.
+
+Remédiation. Mettre en place des limites de débit, de connexions
+simultanées et de taille de message, ainsi que des timeouts ; maintenir
+PBX, SBC et parseurs SIP à jour ; filtrer en amont ; surveiller les
+ressources et les retransmissions.
+
+
+Checklist de durcissement
+-------------------------
+
+
+- 1. Réduire l'exposition
+
+* Ne pas exposer directement l'interface d'administration du PBX sur
+  Internet.
+* Restreindre les flux SIP et média aux pairs nécessaires, par filtrage,
+  VPN ou liste d'adresses autorisées.
+* Désactiver les transports, méthodes, comptes et services inutilisés.
+* Documenter chaque port ouvert et chaque trunk autorisé.
+
+Ces mesures de segmentation et de réduction de surface sont cohérentes
+avec les mitigations associées à ATT&CK T1040
+(https://attack.mitre.org/techniques/T1040/) et avec le guide de l'ANSSI
+sur la sécurisation de la téléphonie sur IP
+(https://messervices.cyber.gouv.fr/documents-guides/NP_securiser_ToIP_NoteTech-v1.pdf).
+
+
+- 2. Chiffrer la signalisation et le média
+
+* Privilégier SIP over TLS et SRTP chaque fois que les équipements et
+  l'interconnexion le permettent.
+* Valider les certificats, leur chaîne de confiance et le nom d'hôte ;
+  ne pas désactiver ces contrôles pour « faire fonctionner » une
+  interconnexion.
+* Suivre le BCP 195 (https://www.rfc-editor.org/info/bcp195) pour
+  TLS/DTLS et vérifier que chaque saut requis est effectivement protégé.
+* Tester la négociation SRTP et la gestion des clés, pas seulement la
+  présence d'une option dans l'interface.
+
+Sources : RFC 3261 (https://www.rfc-editor.org/rfc/rfc3261), sections
+26.2 à 26.4 ; RFC 3711 (https://www.rfc-editor.org/rfc/rfc3711) ; RFC
+5763 (https://www.rfc-editor.org/rfc/rfc5763) ; RFC 9325
+(https://www.rfc-editor.org/rfc/rfc9325).
+
+
+- 3. Renforcer l'authentification et l'autorisation
+
+* Employer des secrets uniques et longs, sans valeur par défaut ni
+  réutilisation.
+* Préférer SHA-256 ou SHA-512/256 pour Digest SIP lorsque toute la
+  chaîne le supporte, conformément à la RFC 8760
+  (https://www.rfc-editor.org/rfc/rfc8760).
+* Limiter les tentatives et alerter sur les succès suspects.
+* Séparer authentification et autorisation : un compte valide ne doit
+  pas recevoir tous les droits d'appel par défaut.
+* Activer MFA sur les consoles d'administration lorsqu'elle est
+  disponible.
+
+
+- 4. Vérifier localement les sockets exposés
+
+Sur votre propre serveur, cette commande liste les sockets TCP/UDP et
+les processus associés afin de repérer une écoute SIP inattendue :
+
+
+    --- code bash ---
+    sudo ss -lntup | grep -E ':(5060|5061)\b'
+
+
+Chaque résultat doit être justifié par l'architecture. Ce contrôle ne
+prouve pas, à lui seul, que TLS, les certificats ou SRTP sont
+correctement configurés. Référence pour la commande : man 8 ss
+(https://man7.org/linux/man-pages/man8/ss.8.html).
+
+
+Détection et réponse à incident
+-------------------------------
+
+
+- Signaux à surveiller
+
+| Signal | Interprétation défensive |
+| --- | --- |
+| Nombre anormal de `401`/`407`, surtout suivi d'un `200 OK` | Possible devinette de secret ou *password spraying* ; à corréler avec la source, le compte et l'horaire. Référence : [ATT&CK T1110](https://attack.mitre.org/techniques/T1110/). |
+| `REGISTER` accepté avec un nouveau `Contact`, une nouvelle source ou un nouveau *User-Agent* | Possible détournement d'enregistrement ; à comparer avec les équipements connus. Référence : [RFC 3261, section 26.1.1](https://www.rfc-editor.org/rfc/rfc3261#section-26.1.1). |
+| Hausse inhabituelle des `INVITE`, des destinations internationales/surtaxées ou des appels simultanés | Possible fraude ou compromission ; les seuils doivent être établis à partir de l'activité normale. Références : [CWE-862](https://cwe.mitre.org/data/definitions/862.html) et [ATT&CK T1078](https://attack.mitre.org/techniques/T1078/). |
+| Rafale de requêtes, retransmissions ou saturation CPU/mémoire/sockets | Possible déni de service ou dysfonctionnement à distinguer par l'analyse. Références : [CWE-400](https://cwe.mitre.org/data/definitions/400.html) et [ATT&CK T1498](https://attack.mitre.org/techniques/T1498/). |
+| Retour inattendu à UDP/`5060` ou à `RTP/AVP` sur une route qui devait être chiffrée | Possible régression de configuration ou *downgrade* ; vérifier la configuration effective, pas uniquement le port. Référence : [CWE-319](https://cwe.mitre.org/data/definitions/319.html). |
+
+Centraliser les journaux SIP et les CDR, synchroniser les horloges et
+protéger leur accès. Les journaux peuvent contenir des données
+personnelles et des informations sensibles : ne pas y enregistrer les
+secrets, les en-têtes Authorization ou les clés. Références : OWASP
+A09:2021 — Security Logging and Monitoring Failures
+(https://owasp.org/Top10/2021/A09_2021-Security_Logging_and_Monitoring_Failures/)
+et OWASP Logging Cheat Sheet — Data to exclude
+(https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude).
+
+
+- Conduite à tenir en cas de suspicion
+
+1. Préserver les preuves : journaux, CDR, versions de configuration et
+   captures réalisées licitement sur votre infrastructure.
+2. Contenir : isoler le PBX/SBC ou le compte concerné, désactiver le
+   compte compromis et bloquer la source au périmètre si nécessaire.
+3. Éradiquer et récupérer : révoquer les secrets et enregistrements
+   compromis, supprimer les Contacts illégitimes, corriger la
+   configuration, appliquer les correctifs et restaurer une
+   configuration saine.
+4. Vérifier : contrôler les appels passés, les destinations et la
+   facturation opérateur, puis tester les appels légitimes et surveiller
+   une récidive.
+5. Capitaliser : documenter la chronologie, la cause racine, les
+   indicateurs observés et les mesures correctives.
+
+Cette conduite générale suit les fonctions de détection, réponse et
+récupération décrites par le NIST SP 800-61 Rev. 3
+(https://csrc.nist.gov/pubs/sp/800/61/r3/final).
+
+
+Références principales
+----------------------
+
+
+- Protocoles de sécurité
+
+* RFC 3261 — SIP: Session Initiation Protocol
+  (https://www.rfc-editor.org/rfc/rfc3261), notamment sa section 26 ;
+* RFC 3711 — The Secure Real-time Transport Protocol (SRTP)
+  (https://www.rfc-editor.org/rfc/rfc3711) ;
+* RFC 5763 — Establishing an SRTP Security Context with DTLS
+  (https://www.rfc-editor.org/rfc/rfc5763) et RFC 5764 — DTLS Extension
+  to Establish Keys for SRTP (https://www.rfc-editor.org/rfc/rfc5764) ;
+* RFC 8760 — SIP Digest Access Authentication
+  (https://www.rfc-editor.org/rfc/rfc8760) ;
+* RFC 8224 — Authenticated Identity Management in SIP
+  (https://www.rfc-editor.org/rfc/rfc8224) et RFC 8225 — PASSporT
+  (https://www.rfc-editor.org/rfc/rfc8225) ;
+* BCP 195 — Recommendations for Secure Use of TLS and DTLS
+  (https://www.rfc-editor.org/info/bcp195).
+
+
+- Sécurité et guides
+
+* ANSSI — Sécuriser la téléphonie sur IP
+  (https://messervices.cyber.gouv.fr/documents-guides/NP_securiser_ToIP_NoteTech-v1.pdf)
+  ;
+* OWASP Top 10 2021 (https://owasp.org/Top10/2021/) et OWASP Logging
+  Cheat Sheet
+  (https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+  ;
+* MITRE ATT&CK — techniques Enterprise
+  (https://attack.mitre.org/techniques/enterprise/) ;
+* MITRE CWE — liste des faiblesses logicielles (https://cwe.mitre.org/)
+  ;
+* NIST SP 800-61 Rev. 3 — Incident Response Recommendations
+  (https://csrc.nist.gov/pubs/sp/800/61/r3/final) ;
+* NVD — CVE par produit et par version (https://nvd.nist.gov/).
+
+
+>>> NOTE : CVE et implémentations
+Cette fiche décrit des mécanismes de sécurité génériques, pas une
+version précise d'Asterisk, FreeSWITCH, Kamailio ou d'un autre
+équipement. Pour un audit réel, ajouter les CVE et avis constructeur
+correspondant exactement aux produits et versions déployés dans le NVD
+(https://nvd.nist.gov/) et chez le fabricant.

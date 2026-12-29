@@ -180,7 +180,7 @@ télécharger, deux outils indépendants de Docker sont précieux :
     --- code bash ---
     # skopeo : inspection et copie d'images entre registres
     skopeo inspect docker://docker.io/library/nginx:1.27
-    
+
     # crane : inspection légère et manipulation de manifests
     crane manifest docker.io/library/nginx:1.27
     crane config docker.io/library/nginx:1.27
@@ -268,7 +268,7 @@ multi-plateforme) :
     --- code bash ---
     # Installer les émulateurs QEMU pour les architectures non natives
     docker run --privileged --rm tonistiigi/binfmt --install all
-    
+
     # Créer et utiliser un builder multi-arch
     docker buildx create --use --name multiarch
     docker buildx inspect --bootstrap
@@ -313,7 +313,7 @@ buildx expose des variables automatiques décrivant la plateforme cible :
     COPY . .
     RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
         go build -o /out/app .
-    
+
     FROM gcr.io/distroless/static:nonroot
     COPY --from=builder /out/app /app
     ENTRYPOINT ["/app"]
@@ -346,7 +346,7 @@ processus principal du conteneur :
     --- code bash ---
     docker inspect --format '{{.State.Pid}}' mon-conteneur
     # 12345
-    
+
     ls -la /proc/12345/ns/
 
 
@@ -385,7 +385,7 @@ exec n'est pas utilisable :
     --- code bash ---
     # Entrer dans tous les namespaces du conteneur (équivalent de docker exec sans le binaire)
     sudo nsenter -t 12345 -m -u -i -n -p -- /bin/bash
-    
+
     # Seulement le namespace réseau, pour inspecter la pile réseau du conteneur depuis l'hôte
     sudo nsenter -t 12345 -n -- ip addr
     sudo nsenter -t 12345 -n -- ss -tlnp
@@ -405,10 +405,10 @@ Les limites de ressources d'un conteneur sont visibles directement dans
     --- code bash ---
     # Trouver le cgroup d'un conteneur
     docker inspect --format '{{.HostConfig.CgroupParent}}' mon-conteneur
-    
+
     # Avec systemd, le chemin est généralement de la forme :
     ls /sys/fs/cgroup/system.slice/docker-<id>.scope/
-    
+
     cat /sys/fs/cgroup/system.slice/docker-<id>.scope/memory.current   # Mémoire utilisée
     cat /sys/fs/cgroup/system.slice/docker-<id>.scope/memory.max       # Limite
     cat /sys/fs/cgroup/system.slice/docker-<id>.scope/cpu.stat         # Statistiques CPU
@@ -426,7 +426,7 @@ strace permet de voir les appels système d'un processus en direct :
 
     --- code bash ---
     sudo strace -f -p 12345
-    
+
     # Avec filtrage
     sudo strace -f -e trace=network -p 12345
     sudo strace -f -e trace=openat,read -p 12345
@@ -465,11 +465,11 @@ Installation sur Debian/Ubuntu :
     --- code bash ---
     sudo apt install -y uidmap dbus-user-session
     dockerd-rootless-setuptool.sh install
-    
+
     # Activer le démarrage automatique au login
     systemctl --user enable docker
     loginctl enable-linger $USER
-    
+
     export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
 
 
@@ -568,10 +568,10 @@ identifiées :
     --- code bash ---
     # Trivy : le scanner le plus utilisé, rapide et complet
     trivy image nginx:1.27
-    
+
     # Avec sortie filtrée sur les CVE critiques
     trivy image --severity CRITICAL,HIGH nginx:1.27
-    
+
     # Intégration CI : sortie JSON, code d'erreur si vulnérabilités détectées
     trivy image --exit-code 1 --severity CRITICAL nginx:1.27
 
@@ -599,7 +599,7 @@ avec le bon tag ne pourra pas la signer avec votre clé.
     --- code bash ---
     # Signature lors du push (avec une clé locale)
     cosign sign --key cosign.key registry.example.com/equipe/mon-app:1.0.0
-    
+
     # Vérification à la consommation
     cosign verify --key cosign.pub registry.example.com/equipe/mon-app:1.0.0
 

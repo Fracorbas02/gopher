@@ -368,27 +368,27 @@ La donnée utile vit uniquement dans les holding registers, table 4.
     --- code bash ---
     # Recon full-range
     nmap -p- 10.112.160.22 -sV -A
-    
+
     # Vérifier que le port 80 n'est pas un web server classique
     curl -i http://10.112.160.22/
-    
+
     # Modbus TCP — lecture 1 holding register (défaut)
     mbpoll -m tcp -p 5020 10.112.160.22
-    
+
     # Trouver la taille de la table (dichotomie sur -c)
     mbpoll -m tcp -p 5020 -a 1 -r 1 -c 30 -1 10.112.160.22
-    
+
     # Dump complet en mode one-shot
     mbpoll -m tcp -p 5020 -a 1 -r 1 -c 30 -1 10.112.160.22
-    
+
     # Dump en mode string
     mbpoll -m tcp -p 5020 -a 1 -r 1 -c 15 -t 4:string -1 10.112.160.22
-    
+
     # Vérifier les autres tables
     mbpoll -m tcp -p 5020 -a 1 -r 1 -t 3 -c 125 -1 10.112.160.22   # input registers
     mbpoll -m tcp -p 5020 -a 1 -r 1 -t 0 -c 125 -1 10.112.160.22   # coils
     mbpoll -m tcp -p 5020 -a 1 -r 1 -t 1 -c 125 -1 10.112.160.22   # discrete inputs
-    
+
     # Balayer les unit IDs (esclaves) 1 à 10
     for u in $(seq 1 10); do
       echo "=== Unit $u ==="

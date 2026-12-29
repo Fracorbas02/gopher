@@ -190,7 +190,7 @@ Mais dans mon cas, deux devices apparaissent :
     --- code ---
     library=Vulkan name=Vulkan0 description="AMD Radeon RX 6800M (RADV NAVI22)"
         pci_id=0000:03:00.0 type=discrete total="12.0 GiB"
-    
+
     library=Vulkan name=Vulkan1 description="AMD Radeon 680M (RADV REMBRANDT)"
         pci_id=0000:37:00.0 type=iGPU total="15.8 GiB"
 
@@ -277,16 +277,16 @@ pénible. Quelques options qui aident :
     --- code bash ---
     # Sortie sans préfixes timestamp + hostname + unité
     journalctl -u ollama.service -o cat --no-pager
-    
+
     # Limiter au boot courant uniquement
     journalctl -u ollama.service -b
-    
+
     # Suivre en temps réel
     journalctl -u ollama.service -f
-    
+
     # Filtrer la ligne pénible
     journalctl -u ollama.service -b --no-pager | grep -v 'server config'
-    
+
     # Combo confortable
     journalctl -u ollama.service -b --no-hostname -o short-iso
 

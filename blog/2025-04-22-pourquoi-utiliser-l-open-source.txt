@@ -70,7 +70,7 @@ Voici une chronologie plus lisible :
     --- code mermaid ---
     timeline
         title Histoire de l'Open Source
-    
+
         1950 : Partage de code dans les universités et laboratoires de recherche
         1983 : Lancement du projet GNU par Richard Stallman
         1985 : Fondation de la Free Software Foundation (FSF)

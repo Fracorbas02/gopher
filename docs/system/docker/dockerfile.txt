@@ -29,14 +29,14 @@ Voici un exemple minimal pour une application Python :
     --- code dockerfile ---
     # syntax=docker/dockerfile:1
     FROM python:3.12-slim
-    
+
     WORKDIR /app
-    
+
     COPY requirements.txt .
     RUN pip install --no-cache-dir -r requirements.txt
-    
+
     COPY . .
-    
+
     EXPOSE 8000
     CMD ["python", "-m", "http.server", "8000"]
 
@@ -242,7 +242,7 @@ Forme exec vs forme shell :
     --- code dockerfile ---
     # Forme exec — recommandée
     CMD ["nginx", "-g", "daemon off;"]
-    
+
     # Forme shell — à éviter
     CMD nginx -g "daemon off;"
 
@@ -267,11 +267,11 @@ brutalement par SIGKILL après le timeout.
     # Métadonnées OCI
     LABEL org.opencontainers.image.source="https://github.com/user/repo"
     LABEL org.opencontainers.image.version="1.0.0"
-    
+
     # Vérification de santé périodique
     HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
       CMD curl -f http://localhost:8080/health || exit 1
-    
+
     # Documente un point de montage attendu
     VOLUME ["/data"]
 
@@ -369,14 +369,14 @@ Version optimisée :
     --- code dockerfile ---
     FROM node:20-alpine
     WORKDIR /app
-    
+
     # Dépendances : invalidées uniquement si package.json change
     COPY package.json package-lock.json ./
     RUN npm ci
-    
+
     # Code applicatif : change souvent, mais le cache de npm est préservé
     COPY . .
-    
+
     CMD ["node", "server.js"]
 
 
@@ -411,17 +411,17 @@ Exemple complet pour une application Go :
 
     --- code dockerfile ---
     # syntax=docker/dockerfile:1
-    
+
     # --- Stage de construction ---
     FROM golang:1.22-alpine AS builder
     WORKDIR /src
-    
+
     COPY go.mod go.sum ./
     RUN go mod download
-    
+
     COPY . .
     RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/app .
-    
+
     # --- Stage final ---
     FROM gcr.io/distroless/static:nonroot
     COPY --from=builder /out/app /app

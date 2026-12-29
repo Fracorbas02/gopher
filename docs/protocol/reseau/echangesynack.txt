@@ -31,19 +31,19 @@ Concrètement, cela fonctionne comme suit :
     sequenceDiagram
         participant Client
         participant Server
-        
+
         Note over Client,Server: Étape 1 : Établissement de connexion (Three-Way Handshake)
         Client->>Server: SYN (Synchronize)
         Server->>Client: SYN-ACK (Synchronize-Acknowledge)
         Client->>Server: ACK (Acknowledge)
         Note over Client,Server: Connexion établie, données échangées
-    
+
         Note over Client,Server: Étape 2 : Transmission de données
         Client->>Server: Data Packet 1
         Server->>Client: ACK (Acknowledgement for Packet 1)
         Client->>Server: Data Packet 2
         Server->>Client: ACK (Acknowledgement for Packet 2)
-    
+
         Note over Client,Server: Étape 3 : Fermeture de connexion (Four-Way Handshake)
         Client->>Server: FIN (Finish)
         Server->>Client: ACK (Acknowledge FIN)

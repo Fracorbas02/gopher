@@ -149,10 +149,10 @@ Exemple
     --- code bash ---
     # santé (seule route publique avec /api/login)
     curl -s http://127.0.0.1:8787/api/health        # → {"ok":true}
-    
+
     # sans token → 401
     curl -s http://127.0.0.1:8787/api/meta
-    
+
     # avec token
     curl -s -H "Authorization: Bearer $VIBECODEWEB_TOKEN" http://127.0.0.1:8787/api/meta
     curl -s -H "Authorization: Bearer $VIBECODEWEB_TOKEN" \

@@ -124,11 +124,11 @@ un petit schéma pour expliquer comment ça fonctionne :
             UI["Paramètres système / blueman / bluetoothctl"]
             BT_CTL["bluetoothctl (CLI)"]
         end
-    
+
         subgraph daemon ["Démon"]
             BLUEZD["bluetoothd (paquet bluez)"]
         end
-    
+
         subgraph kernel ["Espace noyau"]
             MGMT["mgmt socket"]
             HCI_CORE["sous-système HCI"]
@@ -136,16 +136,16 @@ un petit schéma pour expliquer comment ça fonctionne :
             BTMTK["btmtk (extension MediaTek)"]
             RFKILL["rfkill (gestion radios)"]
         end
-    
+
         subgraph fw ["Firmware"]
             FW_BT["BT_RAM_CODE_MT7922_1_1_hdr.bin"]
             FW_WIFI["WIFI_RAM_CODE_MT7922_1.bin"]
         end
-    
+
         subgraph hw ["Matériel"]
             CHIP["Puce combo MT7922<br/>(Wi-Fi + BT sur même silicium)"]
         end
-    
+
         UI --> BLUEZD
         BT_CTL --> BLUEZD
         BLUEZD <-->|D-Bus + mgmt socket| MGMT
@@ -636,7 +636,7 @@ Vulkan suit un modèle en deux étages, qu'on retrouve aussi pour OpenGL :
         HW_AMD[GPU AMD]
         HW_NVIDIA[GPU NVIDIA]
         HW_INTEL[GPU Intel]
-    
+
         APP --> LOADER
         LOADER --> ICD_AMD --> HW_AMD
         LOADER --> ICD_NVIDIA --> HW_NVIDIA
@@ -768,28 +768,28 @@ mainline en parallèle de linux-lts.
     --- code mermaid ---
     flowchart TB
         UEFI["Firmware UEFI<br/>(NVRAM avec BootOrder)"]
-    
+
         subgraph option1 ["Option 1 : GRUB"]
             GRUB["GRUB charge /boot/grub/grub.cfg<br/>Affiche un menu<br/>Charge vmlinuz et initramfs"]
         end
-    
+
         subgraph option2 ["Option 2 : systemd-boot"]
             SDBOOT["systemd-boot lit /boot/loader/entries/*.conf<br/>Affiche un menu<br/>Charge vmlinuz et initramfs"]
         end
-    
+
         subgraph option3 ["Option 3 : EFI stub direct"]
             STUB["Le kernel lui-même est un binaire EFI<br/>Le firmware le lance directement"]
         end
-    
+
         subgraph option4 ["Option 4 : UKI (Unified Kernel Image)"]
             UKI["arch-linux.efi<br/>Kernel + initramfs + cmdline<br/>+ microcode dans un seul .efi"]
         end
-    
+
         UEFI --> option1
         UEFI --> option2
         UEFI --> option3
         UEFI --> option4
-    
+
         option1 --> KERNEL[Linux démarre]
         option2 --> KERNEL
         option3 --> KERNEL
@@ -1127,20 +1127,20 @@ Annexes
     systemctl status bluetooth.service
     bluetoothctl show
     vulkaninfo --summary
-    
+
     # Pacman et downgrade
     pacman -Qs bluez
     pacman -Qi linux-firmware-mediatek
     pacman -Qi nvidia-utils | grep -E 'Reason|Required'
     sudo downgrade linux-firmware-mediatek
-    
+
     # Boot
     sudo bootctl status
     findmnt /boot
     sudo efibootmgr -v
     sudo efibootmgr --create --disk /dev/nvme0n1 --part 1 --label "..." --loader '\EFI\Linux\xxx.efi' --unicode
     sudo efibootmgr --bootnext 0004
-    
+
     # Modules kernel
     sudo modprobe -r btusb
     sudo modprobe btusb

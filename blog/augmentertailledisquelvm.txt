@@ -41,12 +41,12 @@ couche du dessous.
         PV["3. Physical Volume (PV) LVM<br/>Nombre d'extents, écrit dans<br/>les métadonnées en tête du PV"]
         LV["4. Volume Group (VG) → Logical Volume (LV)<br/>Nombre de PE alloués au LV,<br/>dans les mêmes métadonnées"]
         FS["5. Système de fichiers (ext4 / XFS)<br/>Nombre de blocs, écrit dans le superbloc"]
-    
+
         DISQUE -- "rescan noyau" --> PART
         PART -- "growpart" --> PV
         PV -- "pvresize" --> LV
         LV -- "lvextend -r" --> FS
-    
+
         style DISQUE fill:#e1f5fe,stroke:#0277bd,color:#01579b
         style PART fill:#ede7f6,stroke:#5e35b1
         style PV fill:#fff3e0,stroke:#ef6c00,color:#e65100
@@ -146,9 +146,9 @@ C'est la couche où se concentrent tous les vrais pièges.
         DATA["...<br/>Zone de données<br/>(les partitions)"]
         TAB2["LBA n-33..n-1<br/>Copie de la table<br/>des partitions"]
         HDR2["LBA n<br/>En-tête GPT de secours"]
-    
+
         MBR --- HDR --- TAB --- DATA --- TAB2 --- HDR2
-    
+
         style MBR fill:#eceff1,stroke:#546e7a
         style HDR fill:#fff8e1,stroke:#f9a825
         style TAB fill:#e3f2fd,stroke:#1565c0
@@ -318,9 +318,9 @@ source de vérité, ce qui permet notamment de déplacer un PV d'un disque
         S1["secteur 1<br/>Label LVM<br/>(signature « LABELONE » + UUID du PV)"]
         MDA["offset 4096<br/>Metadata Area (MDA)<br/>(description texte du VG, des LV, du mapping des PE)"]
         PE["offset 1 MiB<br/>pe_start<br/>(premier extent de données, alignement par défaut)"]
-    
+
         O0 --- S1 --- MDA --- PE
-    
+
         style O0 fill:#eceff1,stroke:#546e7a
         style S1 fill:#e3f2fd,stroke:#1565c0
         style MDA fill:#fff8e1,stroke:#f9a825
@@ -498,29 +498,29 @@ Cas type : partition LVM en dernière position sur GPT, racine ext4.
     pvs ; vgs ; lvs
     findmnt -no FSTYPE /
     parted /dev/sda unit s print free      # espace libre APRÈS la partition cible ?
-    
+
     # ─── 1. Le noyau voit-il la nouvelle taille ? ─────────────────────
     lsblk -b -o NAME,SIZE
     # sinon, pour un device SCSI :
     echo 1 > /sys/class/block/sda/device/rescan
-    
+
     # ─── 2. Sauvegardes ───────────────────────────────────────────────
     sfdisk -d /dev/sda > /root/sda-partition-table.backup
     # + snapshot Proxmox
-    
+
     # ─── 3. Partition ─────────────────────────────────────────────────
     growpart --dry-run /dev/sda 3          # VÉRIFIER : start inchangé
     growpart /dev/sda 3
     lsblk /dev/sda                         # sda3 doit avoir grandi
     partx -u /dev/sda3                     # seulement si lsblk n'a pas bougé
-    
+
     # ─── 4. Physical Volume ───────────────────────────────────────────
     pvresize /dev/sda3
     vgs                                    # VFree doit refléter le gain
-    
+
     # ─── 5. Logical Volume + système de fichiers ──────────────────────
     lvextend -l +100%FREE -r /dev/ubuntu-vg/ubuntu-lv
-    
+
     # ─── 6. Contrôle ──────────────────────────────────────────────────
     df -h /
 
@@ -566,7 +566,7 @@ table de partitions à réécrire.
     # après ajout du disque dans Proxmox
     echo "- - -" > /sys/class/scsi_host/host0/scan     # détection à chaud
     lsblk
-    
+
     pvcreate /dev/sdb                    # PV sur le disque brut, sans partition
     vgextend ubuntu-vg /dev/sdb          # ajout au VG existant
     lvextend -l +100%FREE -r /dev/ubuntu-vg/ubuntu-lv
@@ -665,7 +665,7 @@ Annexe — Commandes de référence
     sfdisk -d /dev/sda                          # dump exploitable de la table
     sgdisk -p /dev/sda                          # vue GPT détaillée
     cat /proc/partitions
-    
+
     # LVM
     pvs -o+pv_used,pv_pe_count                  # vue PV enrichie
     vgs -o+vg_extent_size
@@ -673,12 +673,12 @@ Annexe — Commandes de référence
     pvdisplay -m /dev/sda3                      # mapping des extents
     vgdisplay ubuntu-vg
     lvmdiskscan
-    
+
     # systems de fichiers
     dumpe2fs -h /dev/mapper/ubuntu--vg-ubuntu--lv
     xfs_info /
     tune2fs -l /dev/mapper/ubuntu--vg-ubuntu--lv
-    
+
     # Récupération LVM
     vgcfgrestore -l ubuntu-vg                   # lister les archives
     vgcfgrestore -f /etc/lvm/archive/xxx.vg ubuntu-vg

@@ -36,19 +36,19 @@ faire, donc voici mon objectif :
     graph TD
         %% --- Connexion Internet ---
         Internet((Internet)) -->|WAN| vmbr0[vmbr0<br/>WAN Bridge<br/>192.168.1.0/24]
-    
+
         %% --- Proxmox ---
         subgraph Proxmox["Proxmox VE"]
             direction TB
             vmbr0
             vmbr1[vmbr1<br/>Internal Bridge<br/><i>VLAN Aware</i>]
         end
-    
+
         %% --- OPNsense (2 interfaces) ---
         OPNsense[OPNsense<br/>Firewall/Router]
         vmbr0 -->|WAN| OPNsense
         vmbr1 -->|LAN Trunk| OPNsense
-    
+
         %% --- VLANs (gérés par OPNsense) ---
         subgraph VLANs["VLANs Internes"]
             V10[VLAN 10<br/>10.10.10.0/24]
@@ -56,12 +56,12 @@ faire, donc voici mon objectif :
             V30[VLAN 30<br/>10.30.30.0/24]
             V40[VLAN 40<br/>10.40.40.0/24]
         end
-    
+
         OPNsense --> V10
         OPNsense --> V20
         OPNsense --> V30
         OPNsense --> V40
-    
+
         %% --- Autres VMs (connectées au bridge internal avec tag VLAN) ---
         subgraph VMs["Autres VMs"]
             VM1[VM 1]
@@ -69,12 +69,12 @@ faire, donc voici mon objectif :
             VM3[VM 3]
             VM4[VM 4]
         end
-    
+
         vmbr1 -.->|Tag 10| VM1
         vmbr1 -.->|Tag 20| VM2
         vmbr1 -.->|Tag 30| VM3
         vmbr1 -.->|Tag 40| VM4
-    
+
         %% --- Styles ---
         style Proxmox fill:#f0f0f0,stroke:#333
         style VLANs fill:#e6f3ff,stroke:#333

@@ -339,28 +339,28 @@ On peut représenter cela par :
     sequenceDiagram
         participant A as Routeur A
         participant B as Routeur B
-    
+
         %% Ouverture de la connexion TCP
         Note right of B: Ouverture de la connexion TCP
         A->>B: TCP SYN
         B->>A: TCP SYN ACK
         A->>B: TCP ACK
-    
+
         %% Ouverture de la session BGP
         Note right of B: Ouverture de la session BGP
         A->>B: Open
         B->>A: Open
-    
+
         %% Confirmation de l'ouverture de la session BGP
         Note right of B: Confirmation de l’ouverture de la session BGP
         A->>B: Keepalive
         B->>A: Keepalive
-    
+
         %% Annonce de préfixes
         Note right of B: Annonce de préfixes
         A->>B: Update
         B->>A: Update
-    
+
         %% Maintien de la session BGP
         Note right of B: Maintien de la session BGP
         A->>B: Keepalive

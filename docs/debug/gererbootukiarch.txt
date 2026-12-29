@@ -83,12 +83,12 @@ Exemple de preset minimaliste pour UKI :
 
     --- code ini ---
     ALL_kver="/boot/vmlinuz-linux"
-    
+
     PRESETS=('default' 'fallback')
-    
+
     default_uki="/boot/EFI/Linux/arch-linux.efi"
     default_options="--splash /usr/share/systemd/bootctl/splash-arch.bmp"
-    
+
     fallback_uki="/boot/EFI/Linux/arch-linux-fallback.efi"
     fallback_options="-S autodetect"
 
@@ -156,12 +156,12 @@ système, et des mises à jour pacman. Une entrée pointe vers un fichier
             N2["Boot0005*<br/>Arch Linux (LTS)<br/>→ \EFI\Linux\arch-linux-lts.efi"]
             N3["BootOrder: 0004, 0005, 0003, ..."]
         end
-    
+
         subgraph esp ["ESP (partition FAT32 sur /boot)"]
             F1["/EFI/Linux/arch-linux.efi<br/>(régénéré à chaque update du paquet linux)"]
             F2["/EFI/Linux/arch-linux-lts.efi<br/>(régénéré à chaque update du paquet linux-lts)"]
         end
-    
+
         N1 -.résolution par chemin.-> F1
         N2 -.résolution par chemin.-> F2
 
@@ -279,7 +279,7 @@ Si tu veux être sûr que tout est en ordre avant de rebooter :
     --- code bash ---
     # La date du fichier UKI doit correspondre à l'update
     ls -la /boot/EFI/Linux/
-    
+
     # Vérifier les versions kernel embarquées par les UKI
     sudo bootctl list
 
@@ -424,21 +424,21 @@ Récapitulatif des commandes utiles
     sudo bootctl list
     cat /proc/cmdline
     sudo efibootmgr -v
-    
+
     # Régénérer les UKI manuellement
     sudo mkinitcpio -P
-    
+
     # Vérifier les presets configurés
     ls /etc/mkinitcpio.d/
     cat /etc/mkinitcpio.d/linux.preset
-    
+
     # Manipuler la NVRAM EFI
     sudo efibootmgr --bootnext NNNN              # Test ponctuel
     sudo efibootmgr --bootorder NNNN,MMMM,...    # Définir l'ordre permanent
     sudo efibootmgr --create --disk ... --part ... \
            --label "..." --loader '\EFI\Linux\foo.efi' --unicode  # Ajouter
     sudo efibootmgr --bootnum NNNN --delete-bootnum   # Supprimer
-    
+
     # État de l'ESP
     df -h /boot
     ls -la /boot/EFI/Linux/
@@ -464,7 +464,7 @@ garder distinctes en tête :
         subgraph fw ["Couche firmware (gérée par efibootmgr)"]
             E["NVRAM pointe vers le chemin du UKI<br/>(stable d'une version à l'autre)"]
         end
-    
+
         pkg --> boot
         boot --> fw
 

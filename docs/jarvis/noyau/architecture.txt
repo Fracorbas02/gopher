@@ -21,7 +21,7 @@ Flux d'un tour de conversation
         participant S as llama-server :9931
         participant M as MCP stdio (mcp.py)
         participant T as Outil MCP (mcp_servers/*)
-    
+
         U->>A: turn(history, texte)
         A->>A: compaction auto si usage >= 75% du ctx
         A->>A: injecte la note d'usage du contexte dans le system prompt

@@ -61,7 +61,7 @@ Modèles cibles (GGUF, VRAM partagée sur AMD 890M) :
     # MoE recommandé (3B actifs/token) — port par défaut 9931 depuis llama.cpp v0.7.0
     llama-server -m ~/models/Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf \
       -ngl 99 --jinja -fa on --port 9931 --ctx-size 16384
-    
+
     # Dense (comparaison bench)
     llama-server -m Mistral-Small-3.3-24B-Instruct.Q4_K_M.gguf \
       -ngl 99 --jinja -fa on --port 9931 --ctx-size 16384
@@ -123,7 +123,7 @@ Schéma d'ensemble
             CLI["CLI / TUI<br/>uv run jarvis"]
             GTK["App GTK4<br/>uv run jarvis-app"]
         end
-    
+
         subgraph CORE["Cœur Python (src/jarvis)"]
             AGENT["agent.py<br/>boucle tool-calling<br/>+ outils internes"]
             LLM["llm.py<br/>client OpenAI-compatible<br/>streaming SSE"]
@@ -131,20 +131,20 @@ Schéma d'ensemble
             SESS["sessions.py<br/>~/.cache/jarvis/sessions/*.json"]
             VOICE["voice.py<br/>STT + TTS + VAD"]
         end
-    
+
         subgraph SERVERS["Serveurs locaux"]
             LLAMA["llama-server :9931<br/>LLM (GGUF, --jinja)"]
             STT["whisper-server :8178<br/>ou llama-server Voxtral :8178"]
             TTS["llama-server :9932<br/>TTS local"]
         end
-    
+
         subgraph TOOLS["Serveurs MCP stdio (mcp_servers/)"]
             NET["nettools · sysinfo · scan<br/>snmp · lan · docker"]
             SEC["cve · kev · epss<br/>ghsa · exploitdb"]
             UTIL["files · git · memory<br/>notes · netutils · textutils"]
             WEB["fetch · rss · echo"]
         end
-    
+
         CLI --> AGENT
         GTK --> AGENT
         AGENT --> LLM --> LLAMA

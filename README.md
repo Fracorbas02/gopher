@@ -24,11 +24,29 @@ sont dans `images/` à côté des fichiers qui les référencent.
 ## Régénérer le contenu
 
 Le contenu de ce dépôt est **généré** depuis les deux dépôts voisins.
-Après toute modification du portfolio ou de la doc :
+`Fracorbas-Docs` est la source unique de `docs/` et `blog/` : ne modifiez pas
+les fichiers générés à la main, y compris les `gophermap`. Les pages marquées
+`draft: true` dans Bastodoc sont exclues de la génération.
+
+Pour synchroniser la documentation dans les trois dépôts, placez
+`Fracorbas-Docs`, `portfolio` et `gopher` dans le même dossier parent, puis
+lancez depuis `Fracorbas-Docs` :
 
 ```sh
-python3 tools/build.py
+npm ci
+npm run sync:documentation
 ```
+
+Pour régénérer uniquement ce dépôt, les commandes restent :
+
+```sh
+python3 tools/build.py              # tout le gopherhole
+python3 tools/build.py --docs-only  # docs, blog et menu racine
+```
+
+La synchronisation ne committe et ne pousse rien : relisez les diffs avant
+publication.
+
 > Merci mistral pour l'aide sur le script
 
 Utilisation de la même CI que ma documentation & portfolio

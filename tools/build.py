@@ -21,6 +21,7 @@ Règles Gophernicus utilisées :
   - types : 0 texte, 1 répertoire, d document (pdf), I image, h lien web
 """
 
+import argparse
 import html as htmlmod
 import json
 import re
@@ -116,6 +117,22 @@ def parse_frontmatter(text):
                 meta[key] = value
             body = text[end + 4:]
     return meta, body
+
+
+def is_draft(meta):
+    """Indique si Docusaurus exclut ce contenu du build publié."""
+    return str(meta.get("draft", "")).strip().lower() == "true"
+
+
+def has_published_docs(src_dir):
+    """Indique si un répertoire contient au moins un contenu publié."""
+    for path in src_dir.rglob("*"):
+        if path.suffix.lower() not in (".md", ".mdx"):
+            continue
+        meta, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
+        if not is_draft(meta):
+            return True
+    return False
 
 
 def prettify(name):
@@ -237,7 +254,7 @@ def md_to_text(md_path):
                 out.append("")
                 in_code = False
             else:
-                out.append("    " + raw_line)
+                out.append("    " + line if line else "")
             continue
         stripped = line.strip()
         if stripped.startswith("```"):
@@ -573,10 +590,13 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".bmp"}
 
 def convert_md_file(md_path, out_dir, selector_prefix):
     """
-    Convertit un .md en .txt dans out_dir, copie ses images dans
-    out_dir/images/<slug>/ et retourne (meta, lignes de menu).
+    Convertit un .md publié en .txt dans out_dir, copie ses images dans
+    out_dir/images/<slug>/ et retourne (meta, lignes de menu). Retourne
+    None pour un brouillon exclu du build Docusaurus.
     """
     lines, images, meta, header = md_to_text(md_path)
+    if is_draft(meta):
+        return None
     title = title_from(md_path, meta)
 
     doc_slug = slugify(md_path.stem)
@@ -641,7 +661,10 @@ def build_docs_dir(src_dir, out_dir, selector, parent_selector, parent_label,
         if item.name.startswith("_"):
             continue
         if item.suffix.lower() in (".md", ".mdx"):
-            meta, menu_lines = convert_md_file(item, out_dir, selector)
+            converted = convert_md_file(item, out_dir, selector)
+            if converted is None:
+                continue
+            meta, menu_lines = converted
             pos = meta.get("sidebar_position")
             try:
                 pos = float(pos) if pos is not None else 99.0
@@ -649,8 +672,8 @@ def build_docs_dir(src_dir, out_dir, selector, parent_selector, parent_label,
                 pos = 99.0
             blocks.append((pos, item.name, menu_lines))
         elif item.is_dir():
-            # Ignore les dossiers de pure images (aucun .md dedans)
-            if not any(item.rglob("*.md")) and not any(item.rglob("*.mdx")):
+            # Ignore les dossiers sans contenu publié (images ou brouillons)
+            if not has_published_docs(item):
                 continue
             sub_label, sub_pos = category_info(item)
             sub_label = sub_label or prettify(item.name)
@@ -687,8 +710,7 @@ def build_docs():
     build_docs_dir(
         src_root, out, "/docs", None, None,
         title="Documentation technique (Bastodoc)",
-        intro=["Ma documentation perso : systèmes, protocoles,",
-               "programmation, debug et hacking."],
+        intro=["Ma documentation perso et mes notes techniques."],
     )
 
 
@@ -707,6 +729,8 @@ def build_blog():
         if md_path.name in ("authors.yml", "tags.yml"):
             continue
         lines, images, meta, header = md_to_text(md_path)
+        if is_draft(meta):
+            continue
         # Convention Docusaurus : les posts en dossier ont un index.md
         # -> on utilise le nom du dossier parent comme slug
         stem = md_path.stem
@@ -816,16 +840,26 @@ def build_root():
 # ---------------------------------------------------------------------------
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--docs-only",
+        action="store_true",
+        help="ne régénère que la documentation, le blog et le menu racine",
+    )
+    args = parser.parse_args()
+
     if not PORTFOLIO.exists():
         raise SystemExit(f"Source introuvable : {PORTFOLIO}")
     if not DOCS.exists():
         raise SystemExit(f"Source introuvable : {DOCS}")
 
-    build_presentation()
-    build_projets()
+    if not args.docs_only:
+        build_presentation()
+        build_projets()
     build_docs()
     build_blog()
-    build_ctf()
+    if not args.docs_only:
+        build_ctf()
     build_root()
     print("Gopherhole généré dans", REPO)
 

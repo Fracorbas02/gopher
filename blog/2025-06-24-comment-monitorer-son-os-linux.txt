@@ -81,14 +81,14 @@ Les informations vont s'afficher comme cela :
     --- code ---
     top - 20:03:51 up 11:19,  1 user,  load average: 0,91, 0,99, 1,01
     Tâches: 408 total, 2 running, 406 sleep, 0 d-sleep, 0 stopped, 0 zombie
-    %Cpu(s):  4,0 ut,  1,8 sy,  0,0 ni, 92,7 id,  0,0 wa,  0,9 hi,  0,5 si,  0,0 st 
-    MiB Mem :  15543,8 total,   5398,0 libr,   7403,1 util,   5343,0 tamp/cache     
-    MiB Éch :  10240,0 total,  10222,2 libr,     17,7 util.   8140,6 dispo Mem 
-        PID UTIL.     PR  NI    VIRT    RES    SHR S  %CPU  %MEM    TEMPS+ COM.                                                                                                       
-      35709 vous+  20   0 1405,6g 562460 173308 S  31,8   3,5  30:21.29 Discord                                                                                                    
-      37367 vous+  20   0 1836380 160624 113976 S  17,6   1,0   0:37.67 kgx                                                                                                        
-      33939 vous+  20   0 4928356 330420 202392 R  14,6   2,1   7:02.11 gnome-shell                                                                                                
-      34416 fracorb+  20   0  687428  75192  46340 S   8,6   0,5   5:53.25 easyeffects        
+    %Cpu(s):  4,0 ut,  1,8 sy,  0,0 ni, 92,7 id,  0,0 wa,  0,9 hi,  0,5 si,  0,0 st
+    MiB Mem :  15543,8 total,   5398,0 libr,   7403,1 util,   5343,0 tamp/cache
+    MiB Éch :  10240,0 total,  10222,2 libr,     17,7 util.   8140,6 dispo Mem
+        PID UTIL.     PR  NI    VIRT    RES    SHR S  %CPU  %MEM    TEMPS+ COM.
+      35709 vous+  20   0 1405,6g 562460 173308 S  31,8   3,5  30:21.29 Discord
+      37367 vous+  20   0 1836380 160624 113976 S  17,6   1,0   0:37.67 kgx
+      33939 vous+  20   0 4928356 330420 202392 R  14,6   2,1   7:02.11 gnome-shell
+      34416 fracorb+  20   0  687428  75192  46340 S   8,6   0,5   5:53.25 easyeffects
 
 
 Vous pouvez voir en direct, chaque processus, son utilisation

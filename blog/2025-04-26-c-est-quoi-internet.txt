@@ -68,7 +68,7 @@ séparé par Internet :
           ::icon(fa fa-server)
           YouTube
           ::icon(fa fa-server)
-    
+
         réseau <br>Orange
           PC B
           ::icon(fa fa-computer)

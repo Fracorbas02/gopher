@@ -80,20 +80,20 @@ Voici la vue d'ensemble de la stack :
         Client[Client navigateur] -->|HTTPS<br/>passbolt.homelab.local| NPM[Nginx Proxy Manager]
         NPM -->|HTTP interne<br/>proxy-net| Passbolt[Passbolt<br/>Docker]
         Passbolt --> DB[(MariaDB<br/>Docker)]
-    
+
         subgraph docker01 ["docker01.homelab.local"]
             NPM
             Passbolt
             DB
             BackupContainer[Conteneur<br/>passbolt-backup]
         end
-    
+
         Timer[systemd-timer<br/>03:00] -->|docker compose run| BackupContainer
         BackupContainer -->|1. Export KDBX| Passbolt
         BackupContainer -->|2. rsync via SSH| Nextcloud
         BackupContainer -->|3. Rotation| Nextcloud
         BackupContainer -->|4. Scan| Nextcloud
-    
+
         Nextcloud[Nextcloud<br/>10.1.2.67]
 
 
@@ -138,22 +138,22 @@ L'approche que j'utilise :
         subgraph host ["Réseau hôte (10.1.2.10)"]
             NPMport["NPM<br/>:80, :443, :81"]
         end
-    
+
         subgraph proxynet [" Réseau Docker: proxy-net"]
             NPMc[NPM container]
             PB[Passbolt container]
             OtherSvc[Autres services<br/>reverse-proxysés]
         end
-    
+
         subgraph passboltnet [" Réseau Docker: passbolt-internal"]
             PB2[Passbolt container]
             DB[MariaDB container]
         end
-    
+
         NPMport -.- NPMc
         NPMc -->|HTTP| PB
         PB2 -->|MySQL| DB
-    
+
         style proxynet fill:#e1f5ff,stroke:#0288d1
         style passboltnet fill:#fff3e0,stroke:#f57c00
 
@@ -188,13 +188,13 @@ Et dans le docker-compose.yml de Passbolt :
           - proxy-net
           - passbolt-internal
         # PAS de ports: ici !
-    
+
       db:
         image: mariadb:11
         networks:
           - passbolt-internal
         # PAS non plus de ports: ici
-    
+
     networks:
       proxy-net:
         external: true   # créé en dehors du compose, partagé avec NPM
@@ -307,7 +307,7 @@ Tout vit dans /opt/docker/passbolt-backup/ :
     # transfert vers Nextcloud via rsync, et déclenchement du scan.
     # Basé sur Debian bookworm-slim pour compatibilité glibc (go-passbolt-cli)
     # et openssh-client complet (ed25519).
-    
+
     # ---------- Stage 1 : téléchargement du binaire go-passbolt-cli ----------
     # On télécharge dans un stage de build pour ne PAS embarquer curl/wget
     # dans l'image finale (réduction de surface d'attaque).
@@ -315,7 +315,7 @@ Tout vit dans /opt/docker/passbolt-backup/ :
     ARG PASSBOLT_CLI_VERSION=0.4.2
     ARG PASSBOLT_CLI_SHA256=72a411491df67c27e2844448f09a01e85099b42f75338d65c677f6ae3366a7a5
     ARG PASSBOLT_CLI_URL=https://github.com/passbolt/go-passbolt-cli/releases/download/v${PASSBOLT_CLI_VERSION}/go-passbolt-cli_${PASSBOLT_CLI_VERSION}_linux_amd64.tar.gz
-    
+
     RUN apt-get update \
         && apt-get install -y --no-install-recommends ca-certificates curl \
         && rm -rf /var/lib/apt/lists/*
@@ -324,10 +324,10 @@ Tout vit dans /opt/docker/passbolt-backup/ :
         && echo "${PASSBOLT_CLI_SHA256}  cli.tar.gz" | sha256sum -c - \
         && tar -xzf cli.tar.gz \
         && chmod +x go-passbolt-cli
-    
+
     # ---------- Stage 2 : image finale, minimaliste ----------
     FROM debian:bookworm-slim
-    
+
     RUN apt-get update \
         && apt-get install -y --no-install-recommends \
             ca-certificates \
@@ -335,14 +335,14 @@ Tout vit dans /opt/docker/passbolt-backup/ :
             openssh-client \
             tini \
         && rm -rf /var/lib/apt/lists/*
-    
+
     # Récupère uniquement le binaire depuis le stage 1
     COPY --from=fetcher /tmp/go-passbolt-cli /usr/local/bin/go-passbolt-cli
-    
+
     # tini comme PID 1 → propage proprement les signaux et reap les zombies.
     # Indispensable pour un conteneur one-shot.
     ENTRYPOINT ["/usr/sbin/tini", "--"]
-    
+
     # Pas de CMD : il sera fourni par le docker-compose run
 
 
@@ -414,37 +414,37 @@ par son IP interne Docker.
     #!/bin/bash
     # Script d'orchestration pour la sauvegarde Passbolt → Nextcloud
     set -euo pipefail
-    
+
     # ------ Variables ------
     PASSBOLT_SERVER="${PASSBOLT_SERVER:-https://passbolt.homelab.local}"
     NEXTCLOUD_HOST="${NEXTCLOUD_HOST:-10.1.2.67}"
     NEXTCLOUD_USER="${NEXTCLOUD_USER:-passbolt-backup}"
     KDBX_PREFIX="${KDBX_PREFIX:-passbolt-backup}"
     RETENTION_COUNT="${RETENTION_COUNT:-30}"
-    
+
     GPG_PASSPHRASE_FILE="/secrets/gpg_passphrase"
     KDBX_PASSWORD_FILE="/secrets/kdbx_password"
     PASSBOLT_PRIVKEY="/secrets/passbolt_privkey.asc"
     SSH_KEY="/secrets/ssh_id_ed25519"
-    
+
     # ------ Logging ------
     log()       { echo "[$(date -u +'%Y-%m-%dT%H:%M:%SZ')] $*"; }
     log_error() { log "ERREUR: $*" >&2; exit 1; }
-    
+
     # ------ Vérifications ------
     for f in "$GPG_PASSPHRASE_FILE" "$KDBX_PASSWORD_FILE" "$PASSBOLT_PRIVKEY" "$SSH_KEY"; do
         [ -f "$f" ] || log_error "Fichier $f introuvable"
     done
     [ -d /output ] || log_error "Dossier /output introuvable"
-    
+
     GPG_PASSPHRASE=$(tr -d '\n' < "$GPG_PASSPHRASE_FILE")
     KDBX_PASSWORD=$(tr -d '\n' < "$KDBX_PASSWORD_FILE")
-    
+
     # ------ 1/4 : Export KDBX ------
     log "=== Début du backup Passbolt ==="
     TIMESTAMP=$(date -u +'%Y-%m-%d_%H-%M-%S')
     KDBX_FILE="/output/${KDBX_PREFIX}_${TIMESTAMP}.kdbx"
-    
+
     log "Étape 1/4 : Export Passbolt vers $KDBX_FILE"
     go-passbolt-cli export keepass \
         --serverAddress "$PASSBOLT_SERVER" \
@@ -454,9 +454,9 @@ par son IP interne Docker.
         --mfaMode none \
         --file "$KDBX_FILE" \
         --password "$KDBX_PASSWORD" || log_error "Échec de l'export Passbolt"
-    
+
     log "Export terminé : $(stat -c%s "$KDBX_FILE") octets"
-    
+
     # ------ 2/4 : Transfert ------
     log "Étape 2/4 : Transfert vers Nextcloud"
     rsync -av \
@@ -464,23 +464,23 @@ par son IP interne Docker.
         "$KDBX_FILE" \
         "${NEXTCLOUD_USER}@${NEXTCLOUD_HOST}:./" \
         || log_error "Échec du rsync"
-    
+
     # ------ 3/4 : Rotation ------
     log "Étape 3/4 : Rotation (garder $RETENTION_COUNT)"
     ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new \
         "${NEXTCLOUD_USER}@${NEXTCLOUD_HOST}" \
         "nc-rotate $RETENTION_COUNT" || log_error "Échec rotation"
-    
+
     # ------ 4/4 : Scan Nextcloud ------
     log "Étape 4/4 : Scan Nextcloud"
     ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new \
         "${NEXTCLOUD_USER}@${NEXTCLOUD_HOST}" \
         "nc-scan" || log_error "Échec scan"
-    
+
     # ------ Cleanup ------
     log "Nettoyage du fichier local $KDBX_FILE"
     rm -f "$KDBX_FILE"
-    
+
     log " Backup Passbolt terminé avec succès"
 
 
@@ -551,10 +551,10 @@ Côté système Linux :
     --- code bash ---
     # UID fixé pour éviter les conflits, home dans /var/lib
     sudo useradd -u 997 -m -d /var/lib/passbolt-backup -s /bin/bash passbolt-backup
-    
+
     # Ajout au groupe www-data pour que Nextcloud puisse lire ce qui est déposé
     sudo usermod -aG www-data passbolt-backup
-    
+
     # Création du dossier de stockage côté Nextcloud
     sudo mkdir -p /var/www/nextcloud/data/backup-passbolt/files/Passbolt-Backups
     sudo chown -R passbolt-backup:www-data /var/www/nextcloud/data/backup-passbolt
@@ -599,20 +599,20 @@ une clé SSH, mais cette clé ne peut pas faire grand-chose.
     #!/bin/bash
     # Wrapper SSH appelé via ForceCommand.
     # La commande réelle envoyée par le client est dans $SSH_ORIGINAL_COMMAND.
-    
+
     set -euo pipefail
-    
+
     BACKUP_DIR="/var/www/nextcloud/data/backup-passbolt/files/Passbolt-Backups"
-    
+
     # Pas de commande = on rejette
     if [ -z "${SSH_ORIGINAL_COMMAND:-}" ]; then
         echo "Aucune commande fournie. Connexion interactive interdite." >&2
         exit 1
     fi
-    
+
     # On décompose la commande envoyée par le client
     set -- $SSH_ORIGINAL_COMMAND
-    
+
     case "$1" in
         # rsync se présente avec "rsync --server ..."
         rsync)
@@ -677,7 +677,7 @@ rotate.sh supprime les KDBX au-delà des N plus récents :
     set -euo pipefail
     RETENTION_COUNT="${1:-30}"
     BACKUP_DIR="/var/www/nextcloud/data/backup-passbolt/files/Passbolt-Backups"
-    
+
     # On trie par nom (qui contient le timestamp ISO), on garde les N derniers
     find "$BACKUP_DIR" -maxdepth 1 -name "*.kdbx" -type f -printf '%f\n' \
         | sort \
@@ -726,7 +726,7 @@ Automatisation avec systemd
     Requires=docker.service
     After=docker.service network-online.target
     Wants=network-online.target
-    
+
     [Service]
     Type=oneshot
     WorkingDirectory=/opt/docker/passbolt-backup
@@ -735,7 +735,7 @@ Automatisation avec systemd
     Restart=no
     StandardOutput=journal
     StandardError=journal
-    
+
     [Install]
     WantedBy=multi-user.target
 
@@ -767,12 +767,12 @@ Les directives qui méritent un mot :
     --- code ini ---
     [Unit]
     Description=Trigger daily Passbolt KDBX backup
-    
+
     [Timer]
     OnCalendar=*-*-* 03:00:00
     Persistent=true
     RandomizedDelaySec=5min
-    
+
     [Install]
     WantedBy=timers.target
 
@@ -840,7 +840,7 @@ des couches, pas sur l'efficacité d'une seule.
             E2[Allowlist des commandes SSH<br/>via wrapper]
             E3[sudoers minimal<br/>seule commande occ scan]
         end
-    
+
         L1 --> L2 --> L3 --> L4 --> L5
 
 
@@ -983,7 +983,7 @@ Pour résumer ce qui se passe chaque nuit à 3h :
         participant C as Container backup
         participant P as Passbolt (via NPM)
         participant N as Nextcloud
-    
+
         T->>S: 03:00 (+jitter 0-5min)<br/>déclenche le service
         S->>D: docker compose run --rm backup
         D->>C: démarre container éphémère<br/>(monte secrets:ro, run.sh:ro, output)
@@ -1016,10 +1016,10 @@ Procédures opérationnelles
     --- code bash ---
     # Quand est le prochain déclenchement ? Quand était le dernier ?
     sudo systemctl list-timers passbolt-backup.timer
-    
+
     # Logs des dernières 24h
     sudo journalctl -u passbolt-backup.service --since "24 hours ago"
-    
+
     # Statut du dernier run
     sudo systemctl status passbolt-backup.service
 
@@ -1150,7 +1150,8 @@ A une prochaine fois !
 Ressources utiles :
 - Documentation officielle go-passbolt-cli
   (https://github.com/passbolt/go-passbolt-cli)
-- Passbolt Self-Hosted (https://www.passbolt.com/self-hosting)
+- Passbolt Self-Hosted — Hosting Guide
+  (https://www.passbolt.com/docs/hosting/)
 - Systemd Timers (Arch Wiki)
   (https://wiki.archlinux.org/title/Systemd/Timers)
 - rrsync upstream script

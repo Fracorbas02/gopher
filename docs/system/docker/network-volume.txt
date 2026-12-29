@@ -141,7 +141,7 @@ DHCP ou attribution manuelle) et est joignable directement, sans NAT.
       --gateway=192.168.1.1 \
       -o parent=eth0 \
       reseau-physique
-    
+
     docker run --rm --network reseau-physique --ip=192.168.1.100 nginx
 
 
@@ -249,7 +249,7 @@ persistent indépendamment du cycle de vie des conteneurs.
     --- code bash ---
     docker volume create db-data
     docker run -d -v db-data:/var/lib/postgresql/data postgres:16-alpine
-    
+
     # Le volume survit à la suppression du conteneur
     docker rm -f $(docker ps -aq)
     docker volume ls   # db-data est toujours là

@@ -1,0 +1,11 @@
+!SIP
+
+Le protocole SIP, la sécurisation de la VoIP et le diagnostic des problèmes liés au SIP ALG et au NAT
+0Le protocole SIP	/docs/protocol/application/sip/protocole_sip.txt
+
+0Sécurité de SIP et de la VoIP	/docs/protocol/application/sip/securite_sip.txt
+
+0SIP ALG et NAT	/docs/protocol/application/sip/sip_alg.txt
+
+1Retour : Application	/docs/protocol/application
+.

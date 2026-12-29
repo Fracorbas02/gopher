@@ -51,7 +51,7 @@ deux versions, pas de paquet cassé à mi-chemin d'un pacman -Syu.
 
     --- code text ---
     NAME        MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS
-    nvme0n1     259:0    0 476,9G  0 disk 
+    nvme0n1     259:0    0 476,9G  0 disk
     ├─nvme0n1p4 259:4    0     5G  0 part /          ← active (read-only)
     ├─nvme0n1p5 259:5    0     5G  0 part            ← inactive (backup)
     ├─nvme0n1p6 259:6    0   256M  0 part /var
@@ -282,17 +282,17 @@ restaurer le script original :
     --- code bash ---
     # Sauvegarder le postinst original
     cp /var/lib/dpkg/info/systemd.postinst /var/lib/dpkg/info/systemd.postinst.bak
-    
+
     # Remplacer par un no-op
     echo '#!/bin/sh
     exit 0' > /var/lib/dpkg/info/systemd.postinst
-    
+
     # Reconfigurer (passe sans erreur)
     dpkg --configure systemd
-    
+
     # Restaurer l'original pour les futures mises à jour
     cp /var/lib/dpkg/info/systemd.postinst.bak /var/lib/dpkg/info/systemd.postinst
-    
+
     # Finir l'installation
     apt-get install -f
     apt-get install -y kali-linux-default

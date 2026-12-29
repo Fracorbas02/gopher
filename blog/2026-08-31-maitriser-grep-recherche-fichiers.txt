@@ -77,10 +77,10 @@ chirurgicale.
     --- code bash ---
     # Numéro de ligne à côté du match — indispensable pour retrouver le contexte
     grep -n 'mtu 9000' running-config.cfg
-    
+
     # Juste le nombre de correspondances (pas les lignes)
     grep -c 'interface Ethernet' running-config.cfg
-    
+
     # Uniquement les FICHIERS qui contiennent le motif (idéal sur un répertoire)
     grep -rl 'channel-group 10 mode active' /tftpboot/configs/
 
@@ -96,11 +96,11 @@ est configuré ? » plutôt que « quoi exactement ».
     --- code bash ---
     # Inverser : tout sauf les commentaires et les lignes vides d'un fichier de conf
     grep -vE '^\s*(!|#)' running-config.cfg | grep -vE '^\s*$'
-    
+
     # Sensible à la casse ou non
     grep -i 'bgp' messages        # BGP, bgp, Bgp...
     grep -w 'UP' interfaces.txt   # UP, mais pas "STOPUP" ni "GROUP"
-    
+
     # -x : la ligne entière do
     it matcher (utile pour des valeurs exactes)
     grep -x 'shutdown' running-config.cfg
@@ -120,10 +120,10 @@ C'est l'option la plus précieuse quand on débugge. -A (after), -B
     --- code bash ---
     # Les 3 lignes qui suivent chaque match BGP (pour voir l'état du neighbor)
     grep -A3 'neighbor 10.0.0.5' bgpd.conf
-    
+
     # 2 lignes avant, pour récupérer le nom de l'interface au-dessus d'un mtu 9000
     grep -B2 'mtu 9000' running-config.cfg
-    
+
     # 5 lignes de contexte de part et d'autre d'un événement de flap
     grep -C5 'BGP-5-ADJCHANGE' /var/log/messages
 
@@ -148,7 +148,7 @@ d'inclusion/exclusion précis.
     --- code bash ---
     # Récursif, uniquement dans les fichiers .cfg
     grep -r --include='*.cfg' 'channel-group' /tftpboot/
-    
+
     # Récursif, en excluant les répertoires .git et les backups
     grep -r --exclude-dir='.git' --exclude='*.bak' 'mtu 9000' .
     # -r ne suit pas les liens symboliques ; -R les suit
@@ -174,13 +174,13 @@ configs et des logs.
     --- code bash ---
     # Toutes les interfaces avec leur nom exact (on capture juste le motif)
     grep -oE 'interface [A-Za-z0-9./:_-]+' running-config.cfg | sort -u
-    
+
     # Les adresses IPv4 présentes dans un fichier
     grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' bgpd.conf | sort -u
-    
+
     # Les lignes BGP indiquant un passage à l'état Established ou Down
     grep -iE 'BGP.*(Established|Idle|Active|OpenSent)' /var/log/messages
-    
+
     # Les neighbors BGP dont l'IP commence par 10.0.0.
     grep -E 'neighbor 10\.0\.0\.[0-9]+' bgpd.conf
 
@@ -200,7 +200,7 @@ arrières, les classes \d \s \S \b extensives.
     --- code bash ---
     # lookahead : un MTU qui précède une ligne "no shutdown"
     grep -P 'mtu \d+\n\s*no shutdown' running-config.cfg   # nécessite \n => voir -z
-    
+
     # Trouver deux lignes identiques consécutives (doublon dans une conf)
     grep -nP '^(.*)\n\1$' running-config.cfg
 
@@ -238,13 +238,13 @@ au-delà du simple « cherche-moi ce mot ».
     --- code bash ---
     # Combien d'interfaces ont une MTU jumbo (9000) dans un dump de conf ?
     grep -c 'mtu 9000' running-config.cfg
-    
+
     # Les port-channels actifs en LACP, uniquement les noms, trkɳ uniques
     grep -oE 'interface (Po|Port-Channel)[0-9]+' running-config.cfg | sort -u
-    
+
     # Les events BGP de changement de voisinage sur les dernières 24h
     grep -iE '%BGP-[0-9]+-ADJCHANGE' /var/log/syslog
-    
+
     # Les lignes de log entre deux horodatages (approche simple par plage)
     grep -E '^Aug 31 (0[8-9]|1[0-2]):' /var/log/syslog
     # Vérifier qu'aucun switch n'a oublié le serveur NTP cible
@@ -293,10 +293,10 @@ s cachés | inclus par défaut | ignorés (--hidden pour les voir) |
     --- code bash ---
     # L'équivalent grep -r --include, mais en lisant le .gitignore et en smart case
     rg -S 'channel-group' /tftpboot/
-    
+
     # Uniquement les fichiers de conf, en excluant les logs
     rg -t conf -g '!*.log' 'mtu 9000' .
-    
+
     # Multiligne sans la gymnastique de -z : un bloc d'interface avec mtu 9000
     rg --multiline -U 'interface \S+[\s\S]*?mtu 9000[\s\S]*?!\s*\n' running-config.cfg
 

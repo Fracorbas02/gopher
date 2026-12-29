@@ -65,7 +65,7 @@ méthodes différentes :
     --- code rust title="Commentaire sur une ligne" ---
     fn main() {
         // Ceci est un commentaire sur une seule ligne
-        println!("Hello, world!"); // Et en voici un autre 
+        println!("Hello, world!"); // Et en voici un autre
     }
 
 
@@ -256,10 +256,10 @@ mot-clé as.
     --- code rust title="Conversion explicite avec as" ---
     let entier: i32 = 10;
     let flottant: f64 = entier as f64;
-    
+
     let prix: f32 = 45.95;
     let prix_arrondi: i32 = prix as i32; // 45 (troncature)
-    
+
     let lettre: char = 'A';
     let valeur_ascii: u32 = lettre as u32; // 65
 
@@ -424,13 +424,13 @@ manière de les déclarer :
     let string1: String = "hello".to_string();
     let string2: String = String::from("hello");
     let string3 = "hello".to_owned();
-    
+
     let result1 = str1 == str2;  // true
     let result2 = str1 == str3;  // false (case-sensitive)
-    
+
     // Comparaison de deux String ensemble
     let result3 = string1 == string2;  // true
-    
+
     // On peut également comparer des String avec des &str
     let result4 = string1 == str1;     // true
 
@@ -525,7 +525,7 @@ obligatoires, même pour une seule instruction.
 
     --- code rust title="Exemple simple" ---
     let age = 20;
-    
+
     if age >= 18 {
         println!("Vous êtes adulte.");
     }
@@ -557,7 +557,7 @@ les confusions classiques.
 
     --- code rust title="Exemple de else if" ---
     let note = 75;
-    
+
     if note >= 90 {
         println!("A");
     } else if note >= 80 {
@@ -580,7 +580,7 @@ son résultat à une variable.
     --- code rust title="if comme expression (remplace l'opérateur ternaire)" ---
     let a = 10;
     let b = 20;
-    
+
     let max = if a > b { a } else { b };
 
 
@@ -672,7 +672,7 @@ Pour insérer des valeurs, on utilise les accolades {} comme placeholders
     --- code rust title="Affichage avec valeurs" ---
     let age = 25;
     println!("J'ai {} ans.", age);
-    
+
     let prenom = "Bastien";
     let age = 30;
     println!("Je m'appelle {} et j'ai {} ans.", prenom, age);
@@ -734,15 +734,15 @@ le module io de la bibliothèque standard.
 
     --- code rust title="Lecture d'une ligne au clavier" ---
     use std::io; //On importe la bibliothèque
-    
+
     fn main() {
         let mut entree = String::new(); //Création d'un String vide MUTABLE !
-        
+
         println!("Entrez quelque chose :");
         io::stdin()
             .read_line(&mut entree) // Ajoute l'input à la fin de la chaine
             .expect("Erreur de lecture"); //ajoute un message d'erreur personnalisé en cas d'échec
-        
+
         println!("Vous avez écrit : {}", entree);
     }
 
@@ -758,12 +758,12 @@ variable au préalable, par exemple :
 
     --- code rust title="Lecture de multiples lignes au clavier" ---
     use std::io;
-    
+
     fn main() {
         let mut input = String::new();
         io::stdin().read_line(&mut input).unwrap();
         let count: i32 = input.trim().parse().unwrap();
-        
+
         let mut result: i32 = 0;
         let mut counter: i32;
         for _i in 0..count {
@@ -785,20 +785,20 @@ parse :
 
     --- code rust title="Lecture d'un entier" ---
     use std::io;
-    
+
     fn main() {
         let mut entree = String::new();
-        
+
         println!("Entrez un nombre :");
         io::stdin()
             .read_line(&mut entree)
             .expect("Erreur de lecture");
-        
+
         let nombre: i32 = entree
             .trim()              // Enlève les espaces et le \n final
             .parse()             // Tente la conversion
             .expect("Ce n'est pas un nombre valide !");
-        
+
         println!("Vous avez entré : {}", nombre);
     }
 
@@ -818,11 +818,11 @@ utiliser match pour gérer proprement les cas invalides :
 
     --- code rust title="Validation robuste" ---
     use std::io;
-    
+
     fn main() {
         let mut entree = String::new();
         io::stdin().read_line(&mut entree).expect("Erreur de lecture");
-        
+
         let nombre: i32 = match entree.trim().parse() {
             Ok(n) => n,
             Err(_) => {
@@ -830,7 +830,7 @@ utiliser match pour gérer proprement les cas invalides :
                 return;
             }
         };
-        
+
         if nombre >= 1 && nombre <= 100 {
             println!("Valeur correcte : {}", nombre);
         } else {
@@ -1036,8 +1036,8 @@ boucle externe, la boucle interne s'exécute entièrement.
 
 
     --- code ---
-    0,0 0,1 0,2 
-    1,0 1,1 1,2 
+    0,0 0,1 0,2
+    1,0 1,1 1,2
 
 
 
@@ -1062,7 +1062,7 @@ on utilise le snake_case pour les noms de fonctions.
     fn saluer() {
         println!("Bonjour et bienvenue en Rust !");
     }
-    
+
     fn main() {
         saluer();
     }
@@ -1085,7 +1085,7 @@ retourne () (le type unité, équivalent du void).
     fn additionner(a: i32, b: i32) -> i32 {
         a + b // Pas de point-virgule = expression retournée
     }
-    
+
     fn main() {
         let resultat = additionner(5, 3);
         println!("{}", resultat); // 8
@@ -1104,11 +1104,11 @@ return explicitement.
     fn carre_v1(x: i32) -> i32 {
         x * x  // ✅ Expression retournée (pas de ;)
     }
-    
+
     fn carre_v2(x: i32) -> i32 {
         return x * x; // ✅ Avec return explicite
     }
-    
+
     fn carre_v3(x: i32) -> i32 {
         x * x; // ❌ Le ; en fait une instruction qui retourne ()
     }
@@ -1134,7 +1134,7 @@ Comme dans tous les langages, une fonction peut s'appeler elle-même.
             n * factorielle(n - 1)
         }
     }
-    
+
     fn main() {
         println!("{}", factorielle(5)); // 120
     }
@@ -1158,7 +1158,7 @@ besoin de free() comme en C, pas besoin de garbage collector.
     --- code rust title="Transfert de propriété (move)" ---
     let s1 = String::from("hello");
     let s2 = s1; // La propriété est transférée à s2
-    
+
     // println!("{}", s1); // ❌ Erreur : s1 n'est plus valide !
     println!("{}", s2);    // ✅ OK
 
@@ -1181,7 +1181,7 @@ référence avec &. C'est ce qu'on appelle un emprunt (borrow).
     fn afficher_longueur(s: &String) {
         println!("Longueur : {}", s.len());
     } // s sort du scope, mais comme c'est une référence, rien n'est libéré
-    
+
     fn main() {
         let texte = String::from("hello");
         afficher_longueur(&texte);
@@ -1200,7 +1200,7 @@ Pour pouvoir modifier la valeur empruntée, il faut une référence mutable
     fn ajouter_point(s: &mut String) {
         s.push('.');
     }
-    
+
     fn main() {
         let mut texte = String::from("hello");
         ajouter_point(&mut texte);
@@ -1286,11 +1286,11 @@ Le tableau doit être déclaré mut.
 
     --- code rust title="Parcours classique" ---
     let nombres = [10, 20, 30, 40, 50];
-    
+
     for n in nombres {
         print!("{} ", n);
     }
-    
+
     // Avec l'index
     for (i, n) in nombres.iter().enumerate() {
         println!("{} -> {}", i, n);
@@ -1336,11 +1336,11 @@ plusieurs valeurs de types différents.
 
     --- code rust title="Tuple" ---
     let info: (&str, i32, f64) = ("Bastien", 30, 1.78);
-    
+
     // Accès par index
     println!("{}", info.0);
     println!("{}", info.1);
-    
+
     // Décomposition (destructuring)
     let (nom, age, taille) = info;
     println!("{} a {} ans et mesure {} m", nom, age, taille);
@@ -1357,7 +1357,7 @@ fonctions.
     --- code rust title="Création d'une slice" ---
     let nombres = [10, 20, 30, 40, 50];
     let tranche = &nombres[1..4]; // [20, 30, 40]
-    
+
     println!("{:?}", tranche);
 
 

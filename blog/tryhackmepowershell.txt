@@ -143,9 +143,9 @@ répertoire courant :
 
     --- code ---
     PS C:\Users\captain> Get-ChildItem
-    
+
         Directory: C:\Users\captain
-    
+
     Mode        LastWriteTime         Length Name
     ----        -------------         ------ ----
     d-r---      5/8/2021   9:15 AM          Desktop
@@ -276,7 +276,7 @@ configuration de sécurité d'une machine :
 
     --- code ---
     PS C:\Users\captain> Get-LocalUser
-    
+
     Name               Enabled Description
     ----               ------- -----------
     Administrator      True    Built-in account for administering the computer/domain
@@ -294,7 +294,7 @@ actives, avec le prefix length, l'address family, l'état, etc.
 
     --- code ---
     PS C:\Users\captain> Get-NetIPConfiguration
-    
+
     InterfaceAlias       : Ethernet
     InterfaceIndex       : 5
     InterfaceDescription : Amazon Elastic Network Adapter
@@ -318,7 +318,7 @@ ps sous Linux, mais avec des objets qu'on peut filtrer et trier :
 
     --- code ---
     PS C:\Users\captain> Get-Process
-    
+
     Handles  NPM(K)    PM(K)      WS(K)     CPU(s)     Id  SI ProcessName
     -------  ------    -----      -----     ------     --  -- -----------
          67       5      872        500       0.06   2340   0 AggregatorHost
@@ -333,7 +333,7 @@ des services anormaux installés sur la machine.
 
     --- code ---
     PS C:\Users\captain> Get-Service
-    
+
     Status   Name               DisplayName
     ------   ----               -----------
     Stopped  Amazon EC2Launch   Amazon EC2Launch
@@ -357,7 +357,7 @@ données d'IOCs :
 
     --- code ---
     PS C:\Users\captain\Documents\captain-cabin> Get-FileHash -Path .\ship-flag.txt
-    
+
     Algorithm       Hash                      Path
     ---------       ----                      ----
     SHA256          54D2EC3C12BF3D[...]       C:\Users\captain\Documents\captain-cabin\ship-flag.txt
@@ -378,11 +378,11 @@ PowerShell permet d'inspecter ces flux avec le paramètre -Stream :
 
     --- code ---
     PS C:\Users\Alex\Documents> Get-Item -Path "C:\House\house_log.txt" -Stream *
-    
+
     FileName      : C:\House\house_log.txt
     Stream        : :$DATA
     Length        : 13
-    
+
     FileName      : C:\House\house_log.txt
     Stream        : housinginfo
     Length        : 21

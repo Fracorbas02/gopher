@@ -1,0 +1,601 @@
+========================================================================
+Base Arctis Nova Pro Wireless bloquée en bootloader : la récupérer à 100 % sous Linux
+========================================================================
+
+Le 2026-12-10 / Tags : Linux, hardware, reverse-engineering, SteelSeries, USB, open-source, gaming
+
+
+Il y a un petit moment déjà, la base de mon casque SteelSeries Arctis
+Nova Pro (wireless) a décidé de planter... Cette dernière affichait
+constamment firmware update available. Vu que l'app SteelSeries GG
+n'existe pas sous Linux, j'installe une VM Windows, après tout ça va
+fonctionner nan ? Spoiler : non. Réponse courte : avec ce casque-là tout
+est possible sous Linux (comme très souvent d'ailleurs), avec un outil
+communautaire, et en bonus j'ai capturé tout le trafic USB pendant
+l'opération pour documenter le protocole. Voici le récit complet,
+reproductible étape par étape.
+
+
+
+
+>>> ATTENTION :
+Cet article décrit la réparation de mon propre matériel : reflasher le
+firmware d'une base station que je possède, restée en mode bootloader
+après une mise à jour interrompue. C'est du dépannage défensif, pas un
+outil offensif. Ne flashez jamais un périphérique qui ne vous appartient
+pas, et ne débranchez jamais un appareil pendant un flash de firmware.
+
+Vérifiez aussi que votre matériel n'est pas encore sous garantie légale
+: un refus de garantie commerciale du fabricant (RMA) ne clôt rien — la
+garantie légale de 2 ans (CH art. 197 ss CO, FR art. L217-3 C. conso.)
+pèse sur le vendeur, qui doit remplacer ou reprendre le produit
+défectueux.
+
+
+
+Le symptôme : "firmware update available" en boucle
+---------------------------------------------------
+
+Ce message pour moi s'est affiché lorsque j'ai allumé mon poste un beau
+matin. La base ne redémarrait plus normalement et restait bloqué sur le
+message d'update. dmesg montrait une nouvelle énumération USB, et lsusb
+affichait :
+
+
+    --- code text ---
+    Bus 001 Device 011: ID 1038:12e7 SteelSeries ApS SteelSeries Bootloader
+
+
+Le PID 0x12E7 est le PID bootloader de la base : en fonctionnement
+normal, cette même base s'énumère en 1038:12E5 "Arctis Nova Pro
+Wireless". En mode bootloader, le périphérique se réduit à une seule
+interface HID avec deux endpoints interrupt de 64 octets (IN/OUT) — plus
+de classe audio, plus rien. Résultat : plus de carte son, plus de casque
+utilisable, et GG ne sait pas gérer ça. Cerise sur le gâteau, un support
+SteelSeries qui m'a fait croire que mon casque était encore sous
+garantie commerciale (dossier ouvert, puis refus de RMA).... Bref.
+
+GG arrive parfaitement à détecter le périphérique et me dire qu'une mise
+à jour est dispo, mais cliquer sur ce bouton ne change rien.
+
+
+- Le mode bootloader et la règle des 5 secondes
+
+Quand le firmware de l'appareil est intact, le bootloader ne fait que
+passer : il quitte de lui-même au bout de 5 secondes pour démarrer le
+firmware applicatif. C'est documenté dans le code de référence,
+arctis-omni-linux (https://github.com/LDCanetti/arctis-omni-linux)
+v0.4.0 :
+
+| "A bootloader with intact firmware behind it goes back to that
+| firmware by itself after 5 s" — README.md:238
+| (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/README.md#L238)
+
+et côté code, bin/arctis-omni:1284-1287
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1284)
+:
+
+
+    --- code python ---
+    if entered:
+        # Without this the bootloader goes back to the old firmware after 5 s. (One
+        # left in its bootloader by an interrupted update stays there anyway.)
+        link.out(0xB0)
+
+
+La fonction de détection stuck_bootloader() (bin/arctis-omni:1460-1477)
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1460)
+applique exactement cette logique : elle attend 6 s, et si le
+périphérique est toujours en PID bootloader, c'est qu'une mise à jour a
+été interrompue et que le firmware derrière est corrompu ou absent. Si
+votre base reste en 1038:12e7 au-delà de 5 s, ce n'est pas un bug
+d'affichage : il faut réécrire le firmware.
+
+
+Le diagnostic : ce n'est pas une panne matérielle
+-------------------------------------------------
+
+Premier réflexe : vérifier que le bootloader répond encore. Un
+bootloader qui énumère et accepte du trafic HID est un microcontrôleur
+vivant qui attend précisément qu'on lui renvoie un firmware. La panne
+matérielle, elle, se manifesterait par une absence totale d'énumération
+USB.
+
+
+- Tableau des PID app / bootloader
+
+Le VID de SteelSeries ApS est 0x1038. Chaque périphérique a une paire
+PID applicatif / PID bootloader, déclarée dans NPW_BOOT_PIDS et
+BERENA_BOOT_PIDS (bin/arctis-omni:952, 1061-1063)
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1061)
+et dans la DSL de Linux-Arctis-Manager (docs/DEVICE_DSL.md:452-456,
+675-678)
+(https://github.com/elegos/Linux-Arctis-Manager/blob/develop/docs/DEVICE_DSL.md#L452)
+:
+
+| Produit | PID mode app | PID bootloader |
+|---|---|---|
+| Nova Pro Wireless, base PC | `0x12E0` | `0x12E1` |
+| Nova Pro Wireless, base Xbox (la mienne) | **`0x12E5`** | **`0x12E7`** |
+| Nova Pro Wireless, base Xbox white | `0x225D` | `0x225F` |
+| Casque (RX) PC / Xbox / v2 | `0x12E2`, `0x12E8`, `0x2240`, `0x2242`, `0x2260` | `0x12E3`, `0x12E9`, `0x2241`, `0x2243`, `0x2261` |
+| Nova Pro wired, GameDAC PC / Xbox | `0x12CB`, `0x12CD` | `0x12CC` |
+| Nova Pro Omni | `0x2290` | — |
+
+
+>>> NOTE :
+Attention au PID 0x12CD : selon les outils communautaires, il peut
+désigner le GameDAC wired Xbox ou la base station Wireless
+(steelclock-go le classe base station, arctis-omni-linux et
+arctis-sound-manager le classent GameDAC). Faites confiance à votre
+propre lsusb -d 1038: pour identifier le périphérique.
+
+
+
+- Pourquoi fwupd/LVFS ne vous sauvera pas
+
+Mon premier réflexe a été de chercher sur LVFS
+(https://lvfs.readthedocs.io/) (Linux Vendor Firmware Service), la
+plateforme de fwupd (https://fwupd.org/). Mauvaise piste pour ce modèle
+:
+
+- Le plugin SteelSeries de fwupd
+  (https://github.com/fwupd/fwupd/tree/main/plugins/steelseries)
+  (fichiers steelseries.quirk
+  (https://github.com/fwupd/fwupd/blob/main/plugins/steelseries/steelseries.quirk),
+  fu-steelseries-fizz-hid.c
+  (https://github.com/fwupd/fwupd/blob/main/plugins/steelseries/fu-steelseries-fizz-hid.c))
+  couvre les périphériques "Fizz" récents — par exemple Nova 5
+  0x2230/0x2231, Nova 3P 0x2267/0x2268 déclarés avec CounterpartGuid et
+  Flags = is-bootloader dans le .quirk — mais pas le Nova Pro Wireless
+  (0x12E0/0x12E5/0x225D).
+- SteelSeries ne distribue le firmware du Nova Pro Wireless que dans
+  l'installateur Windows de SteelSeries GG (~400 Mo), jamais en .cab sur
+  LVFS. GG lui-même interroge l'endpoint
+  https://steelseries.com/api/v2/releases/gg/check-version?current_version=…&platform=windows
+  (https://steelseries.com/api/v2/releases/gg/check-version) pour
+  connaître la dernière release (bin/arctis-omni:59
+  (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L59)).
+- La discussion fwupd #10308
+  (https://github.com/fwupd/fwupd/discussions/10308) publie même le code
+  décompilé de l'update_tool.exe officiel (PyInstaller) : on y voit
+  l'énumération des périphériques, l'effacement mémoire et la
+  transmission du firmware par chunks avec vérification CRC, ce qui
+  corrobore le protocole décrit plus bas.
+
+Bref : sous Linux, sans GG, il fallait soit une VM Windows (solution de
+repli officielle mais qui dans mon cas ne fonctionne pas), soit un outil
+communautaire qui sache parler au bootloader et extraire le firmware de
+l'installateur GG. C'est exactement ce que fait arctis-omni-linux.
+
+
+L'état de l'art : les projets communautaires
+--------------------------------------------
+
+| Projet | Ce qu'il apporte | Lien |
+|---|---|---|
+| **arctis-omni-linux** (LDCanetti), v0.4.0 | Le seul à ma connaissance avec une **recovery de bootloader testée** : flash du MCU et du DSP de la base, du MCU et du Bluetooth (QCC) du casque, et du GameDAC « Berena » ; télécharge GG, en extrait le firmware, propose `recover` quand il détecte un bootloader coincé. C'est mon code de référence pour cet article. | [arctis-omni-linux](https://github.com/LDCanetti/arctis-omni-linux) |
+| **Arctis-on-Linux** (dfanara) | La première documentation publique du reverse du protocole : énumération 5 interfaces de la base `1038:12e0`, interface 4 HID vendor (usage page `0xFFC0`, endpoints `0x84` IN / `0x04` OUT, paquets 64 octets), ChatMix logiciel `06 49 01`, événement dial `07 45 <game> <chat>`. | [Arctis-on-Linux](https://github.com/dfanara/Arctis-on-Linux) |
+| **Linux-Arctis-Manager** (elegos) | Un moteur D-Bus + une DSL déclarative par modèle (`docs/DEVICE_DSL.md`, `docs/ARCHITECTURE.md`) : PIDs app/bootloader, deux canaux HID sur le même fd (`HID_IO` 64 B / `HID_FEATURE` 1024 B), table des capabilities (EQ `0x33`, `save_to_flash` `0x09`, OLED…). | [Linux-Arctis-Manager](https://github.com/elegos/Linux-Arctis-Manager) |
+| **Arctis-Sound-Manager** (loteran) | Le pilotage PipeWire le plus abouti côté desktop : ChatMix, EQ, batterie, via les sinks ALSA du casque. Recommandé après réparation. | [Arctis-Sound-Manager](https://github.com/loteran/Arctis-Sound-Manager) |
+| **HeadsetControl** (Sapd, + PR #584) | CLI historique (batterie, sidetone, LED…) avec support Nova Pro Wireless ; attention aux événements `0x07` entrelacés qui font lire 0 %. | [HeadsetControl](https://github.com/Sapd/HeadsetControl) |
+| **fwupd — plugin steelseries** | Couverture LVFS des modèles récents (Fizz), paires app/bootloader en quirk ; **ne couvre pas** la Nova Pro Wireless. | [steelseries](https://github.com/fwupd/fwupd/tree/main/plugins/steelseries) |
+| **fwupd discussion #10308** | Code décompilé de l'updater officiel SteelSeries (`update_tool.exe`) : chunks + CRC, corrobore le protocole bootloader. | [github.com/fwupd/fwupd/discussions/10308](https://github.com/fwupd/fwupd/discussions/10308) |
+
+
+La procédure, pas à pas (reproductible)
+---------------------------------------
+
+Voici exactement ce que j'ai fait aujourd'hui, dans l'ordre.
+
+
+- 1. Prérequis : règle udev et 7zip
+
+
+    --- code bash ---
+    git clone --branch v0.4.0 --depth 1 https://github.com/LDCanetti/arctis-omni-linux.git
+    cd arctis-omni-linux
+
+    # Règle udev : donne l'accès aux nœuds hidraw (app ET bootloaders, dont 12e7)
+    sudo install -Dm644 udev/70-arctis-nova-pro-omni.rules /etc/udev/rules.d/
+    sudo udevadm control --reload && sudo udevadm trigger --action=change --subsystem-match=hidraw
+
+    # 7zip sert à extraire le firmware embarqué dans l'installateur GG
+    sudo pacman -S p7zip-full 2>/dev/null || sudo pacman -S p7zip   # sur Debian/Ubuntu : sudo apt install p7zip-full
+
+
+La règle udev/70-arctis-nova-pro-omni.rules
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/udev/70-arctis-nova-pro-omni.rules)
+pose TAG+="uaccess" sur tous les hidraw 1038:* connus, bootloaders
+compris (ligne 11 pour 12e7). Sans elle, le script vous dira d'installer
+la règle et de rebrancher.
+
+
+>>> ASTUCE :
+Dans certains environnements embarqués, 7z échoue au lancement parce que
+LD_LIBRARY_PATH pointe vers des bibliothèques embarquées incompatibles.
+Si l'extraction plante bizarrement, relancez en neutralisant la variable
+:
+
+
+    --- code bash ---
+    env -u LD_LIBRARY_PATH python3 bin/arctis-omni firmware check
+
+
+C'est un piège classique : le binaire 7z dynamique charge les mauvaises
+.so et meurt avec une erreur de symbole. env -u LD_LIBRARY_PATH remet le
+chemin système par défaut.
+
+
+
+- 2. Récupérer le firmware (GG 125.0.0, ~400 Mo, extrait en cache)
+
+SteelSeries ne publie le firmware que dans l'installateur GG.
+arctis-omni automatise tout : il interroge l'API check-version,
+télécharge l'installateur (~400 Mo) depuis .steelseriescdn.com, vérifie
+son MD5, puis extrait avec 7z uniquement le dossier
+apps/engine/firmware/ dans le cache
+~/.cache/arctis-omni/gg-125.0.0/firmware/ (fetch_gg_firmware(),
+bin/arctis-omni:793-830
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L793))
+:
+
+
+    --- code bash ---
+    python3 bin/arctis-omni firmware check
+    # → "Downloading SteelSeries GG 125.0.0 to read the firmware in it (about 400 MB)…"
+    # → extraction de apps/engine/firmware/* dans ~/.cache/arctis-omni/gg-125.0.0/firmware/
+
+
+Chaque périphérique a son sous-dossier nommé (VID << 16) | PID en
+décimal (bundle_folder(), bin/arctis-omni:781-782
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L781)).
+Ma base 1038:12E5 donne 0x103812E5 = 272110309 :
+
+
+    --- code bash ---
+    ls ~/.cache/arctis-omni/gg-125.0.0/firmware/272110309/
+    # firmware_arctis_nova_pro_wireless_xbox_tx_mcu_v1.29.27.hex   ← MCU de la base (Intel HEX)
+    # firmware_arctis_nova_pro_wireless_xbox_tx_dsp_v0.3.82.bin     ← DSP de la base (binaire raw)
+    # version.json
+
+
+
+- 3. Capturer le bus USB en parallèle (pour le reverse)
+
+Avant de lancer le flash, dans un terminal root, j'ai enregistré tout le
+trafic du bus 1 via usbmon (plus de 30k lignes au final) :
+
+
+    --- code bash ---
+    sudo modprobe usbmon
+    sudo sh -c 'cat /sys/kernel/debug/usb/usbmon/1u > capture-bootloader.txt && chown $SUDO_USER capture-bootloader.txt' &
+    # … lancer le flash (étape 4), puis Ctrl-C quand la base a réénumééré
+
+
+
+- 4. Le flash de récupération
+
+
+    --- code bash ---
+    python3 bin/arctis-omni firmware update
+    # → détecte 1038:12e7 encore présent après 6 s (stuck_bootloader)
+    # → "An Arctis Nova Pro Wireless base station is in its bootloader: a firmware update
+    #    was interrupted."
+    # → "Type 'recover' to start:"
+    recover
+    # → écriture du MCU : 349/349 blocs (100 %)
+    # → "Recovered."
+
+
+La fonction recover() (bin/arctis-omni:1567-1581)
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1567)
+ne fait qu'appeler le même chemin de flash que GG, mais depuis le cache
+local. Ne débranchez rien pendant l'écriture : le script ignore Ctrl-C
+pendant le flash et pose un verrou ~/.local/state/arctis-omni/flashing
+(FLASH_LOCK, bin/arctis-omni:52-53) pour empêcher deux flashs
+concurrents.
+
+
+- 5. Vérification
+
+
+    --- code bash ---
+    lsusb | grep -i steelseries
+    # Bus 001 Device 012: ID 1038:12e5 SteelSeries ApS Arctis Nova Pro Wireless   ← mode app, de retour
+
+    dmesg | tail
+    aplay -l | grep -i wireless
+    # card 3: Wireless [Arctis Nova Pro Wireless], device 0: USB Audio
+
+    pactl list sinks short | grep -i steelseries
+    # alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo
+
+
+Autrement, vous verrez directement s'afficher sur votre base « flashing
+firmware », puis l'écran habituel des contrôles de son est de retour !
+
+
+Ce qui s'est réellement passé sur le bus USB
+--------------------------------------------
+
+J'ai ensuite laissé Mistral analyser la capture usbmon ligne par ligne
+(script Python stdlib uniquement) : commands.csv (416 événements de
+commandes/réponses) et stats.json (compteurs agrégés). Voici les
+résultats.
+
+
+- Déroulement temporel
+
+| Étape | Ligne capture | Détail |
+|---|---|---|
+| Bootloader présent | device **011**, bus 1 | 1 interface HID, EP0 + interrupt IN/OUT 64 B (`Ii:1:011:1`, `Io:1:011:1`, `Co:1:011:0`) |
+| 1er bloc d'écriture | **12670** | `S Co:1:011:0 s 21 09 0306 0000 0400 1024 = 06a10000 800003f4 15bb374b …` → addr `0x00008000`, len `0x03F4` = 1012, crc32 `0x15BB374B` |
+| 349 blocs `06 A1` | 12670–13586 | SET_REPORT contrôle sur EP0, 1024 B chacun, adresses croissantes par pas de 1012 ; dernier bloc : addr `0x00075200`, len `0x02D8` = 728, crc `0x02BEE4EA` |
+| Réponses | 12675–13668 | 61 réponses `06 a1 00 …` (code 0 = OK) sur l'interrupt IN, 64 B chacune |
+| Sortie du bootloader | **13810** | `S Io:1:011:1 … 64 = 06bb0000 …` — commande `06 BB` |
+| Déconnexion | 13814 | `C Ii:1:011:1 -2:16 0` (ENODEV) : le bootloader disparaît |
+| Réénumération app | **14030** | device **012** : descripteur `12010002 00000040 3810e512 …` = **VID 0x1038, PID 0x12E5** |
+| Vérification versions | 15148 / 15154 | requête `06 10` → réponse avec champs ASCII 12 octets : `0000.003.082` (**DSP 0.3.82**) et `0001.029.027` (**MCU 1.29.27**) — le firmware flashé tourne |
+
+Durée totale du flash : 1,706 s (1 705,861 ms entre le premier bloc 06
+A1 et le 06 BB, soit ~205 blocs/s), 0 erreur, puis ~0,9 s entre le 06 BB
+et la réénumération en 1038:12e5.
+
+Du coup vous n'aurez pas de vidéo ou de photo, je n'ai même pas eu le
+temps de sortir le téléphone que tout était déjà fini... Trop rapide au
+goût du temps passé à chercher tout ce beau monde.
+
+
+- Extrait de commands.csv
+
+| ligne | t_rel (ms) | événement | endpoint | commande | adresse | longueur | crc envoyé | crc recalculé | crc ok | statut |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 12670 | 48905,008 | FEATURE (SET_REPORT contrôle) | `Co:1:011:0` | `0xA1` | `0x00008000` | 1012 | `0x15BB374B` | `0x15BB374B` | oui | OK |
+| 12672 | 48906,207 | FEATURE | `Co:1:011:0` | `0xA1` | `0x000083F4` | 1012 | `0x70A5E3C7` | `0x70A5E3C7` | oui | OK |
+| 12674 | 48908,603 | FEATURE | `Co:1:011:0` | `0xA1` | `0x000087E8` | 1012 | `0x8ABC7B63` | `0x8ABC7B63` | oui | OK |
+| 12675 | 48909,493 | RÉPONSE (IN) | `Ii:1:011:1` | `0xA1` | — | — | — | — | — | OK (`06 a1 00`) |
+| 13586 | 49608,115 | FEATURE (dernier bloc) | `Co:1:011:0` | `0xA1` | `0x00075200` | 728 | `0x02BEE4EA` | `0x02BEE4EA` | oui | OK |
+| 13810 | 50610,869 | OUT interrupt 64 B | `Io:1:011:1` | `0xBB` | — | — | — | — | — | quitte le bootloader |
+| 14030 | 51503,939 | réénumération | device 012 | — | VID:PID | — | — | — | — | **`1038:12e5`** |
+
+(Les lignes sont triées par timestamp dans le CSV ; l'ordre ci-dessus
+est chronologique.)
+
+
+Le protocole, documenté
+-----------------------
+
+Tout ce qui précède correspond à un protocole propriétaire cohérent,
+documenté dans les sources primaires. Résumé.
+
+
+
+- Flash du MCU de la base (le bootloader) — ce qui a eu lieu le 10/12/2026
+
+
+    --- code mermaid ---
+    sequenceDiagram
+        autonumber
+        participant H as Hôte (hidraw, report 0x06)
+        participant B as Bootloader (ex. 1038:12e7)
+        H->>B: OUT 06 B0 — fige le bootloader<br/>(si on vient de le provoquer, sinon retour auto au firmware après 5 s)
+        loop × N blocs (N = 349 ici)
+            H->>B: FEATURE 06 A1 addr(BE32) len(BE16) crc32(BE32) data(≤1012 B)
+            B-->>H: IN 06 A1 00 — OK (ou 06 A1 01/02/03 = bloc rejeté)
+        end
+        H->>B: OUT 06 BB — quitte le bootloader
+        B-->>H: réénumération en PID app (1038:12e5)
+
+
+Structure d'un bloc 06 A1 (FEATURE report de 1024 B, SET_REPORT contrôle
+sur EP0) :
+
+
+    --- code mermaid ---
+    packet
+    0-7: "Report ID = 0x06"
+    8-15: "Commande = 0xA1"
+    16-47: "addr (BE32)"
+    48-63: "len (BE16)"
+    64-95: "crc32 (BE32)"
+    96-127: "data (≤ 1012 B au total — le bloc s'étend jusqu'à 8191o)"
+
+
+- Entrée provoquée depuis le mode app : 06 EB pour la base, 07 2C EF
+  pour le casque (bin/arctis-omni:238, 240
+  (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L238))
+  ; le périphérique réénumère alors avec le PID bootloader.
+- Dans notre cas, aucun 06 B0 n'a été envoyé (vérifié dans la capture :
+  0 occurrence) : la base était déjà coincée en bootloader par l'update
+  interrompue, donc entered = False et le code saute l'envoi
+  (bin/arctis-omni:1284-1287
+  (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1284)).
+  Un bootloader « laissé là » par une update interrompue y reste de
+  toute façon.
+- 06 BB est envoyé dans le finally, même en cas d'échec — « comme GG »
+  (bin/arctis-omni:1302
+  (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1302)).
+
+
+- Flash du DSP de la base (mode app, .bin raw)
+
+
+    --- code mermaid ---
+    sequenceDiagram
+        autonumber
+        participant H as Hôte
+        participant B as Base (PID app, report 0x06)
+        H->>B: OUT 06 1B F1 — début update DSP
+        B-->>H: 06 .. .. 03 — DSP prêt (reply[3] == 0x03, attendre ≤ 120 s)
+        loop × N blocs de 512 B (NPW_DSP_BLOCK)
+            H->>B: FEATURE 06 1B F4 (0x70000000+offset BE32) chunk(512 B)
+            B-->>H: 06 B1 F3 00 — ack (reply[3] == 0 = OK)
+        end
+        H->>B: OUT 06 1B EE — fin, la base redémarre
+        B-->>H: réénumération PID app
+
+
+(npw_flash_dsp(), bin/arctis-omni:1221-1256
+(https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1221))
+— les blocs entièrement à 0xFF ne sont pas envoyés.
+
+
+- Les quatre cibles de firmware, récapitulatif
+
+| Cible | Fichier | Format | Protocole de flash |
+|---|---|---|---|
+| MCU base / casque | `…_tx_mcu_v1.29.27.hex` | Intel HEX → régions → blocs 1012 B | bootloader, FEATURE `06 A1` addr/len/crc **BE**, fin `06 BB` |
+| DSP base | `…_tx_dsp_v0.3.82.bin` | binaire raw, blocs 512 B à `0x70000000+offset` | mode app, `06 1B F1` / FEATURE `06 1B F4` / ack `06 B1 F3 00` / fin `06 1B EE` |
+| GameDAC « Berena » | `…_4050_` / `…_5680_` / `…_mcu_` | blocs 512 B, offsets **LE** | `06 02` / FEATURE `06 A4` / `06 A2` / `06 A8 <chip>` |
+| Bluetooth casque (QCC) | `…_bt_…` | `APPUHDR5`/`PARTDATA`/`APPUPFTR`, chunks 0xF4 | report `0x07`, commandes `2E`/`E2`, ops `F0`–`F9` |
+
+
+Le résultat : la base est revenue, et elle cause sous Linux
+-----------------------------------------------------------
+
+Après le 06 BB et la réénumération :
+
+
+    --- code bash ---
+    lsusb | grep -i steelseries
+    # Bus 001 Device 012: ID 1038:12e5 SteelSeries ApS Arctis Nova Pro Wireless
+
+    aplay -l | grep -i wireless
+    # card 3: Wireless [Arctis Nova Pro Wireless], device 0: USB Audio
+    #   Subdevice 0: subdevice #0 …
+
+    pactl list sinks short | grep -i steelseries
+    # alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo
+
+
+La base est de retour en 1038:12e5, la carte son USB-Audio card3
+[Wireless] est réapparue, et PipeWire/pipewire-pulse expose le sink
+alsa_output.usb-SteelSeries_Arctis_Nova_Pro_Wireless-00.analog-stereo.
+La requête de versions 06 10 envoyée juste après le flash (capture,
+lignes 15148/15154) confirme que le firmware neuf tourne : DSP 0.3.82,
+MCU 1.29.27.
+
+Pour le piloter ensuite, plus besoin de GG :
+
+- Arctis-Sound-Manager (https://github.com/loteran/Arctis-Sound-Manager)
+  (loteran) : GUI PipeWire pour le ChatMix, l'EQ, la batterie, le
+  sidetone — le plus confortable au quotidien.
+- arctis-omni-linux (https://github.com/LDCanetti/arctis-omni-linux) :
+  CLI + plasmoid KDE. Commandes du mode normal (report 0x06, paquets 64
+  B) : 06 10 versions, 06 20 bloc de réglages, 06 B0 statut (batterie,
+  charge, mode bruit, mute), 06 BD <0/1/2> mode bruit
+  off/transparence/ANC, 06 B9 <1-10> transparence, 06 37 <1-10> volume
+  micro, 06 39 <0-3> sidetone, 06 49 <0/1> ChatMix logiciel ; le dial
+  physique remonte en événement 07 45 <game> <chat> (README.md:160-185
+  (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/README.md#L160)).
+- Linux-Arctis-Manager (https://github.com/elegos/Linux-Arctis-Manager)
+  (elegos) si vous préférez une approche D-Bus/DSL déclarative.
+
+
+Petit récap
+-----------
+
+1. Ne jamais débrancher pendant un flash. C'est probablement ce qui m'a
+   mis dans cette situation : la base reste en bootloader 1038:12e7 avec
+   un firmware derrière corrompu. La bonne nouvelle : c'est récupérable
+   (c'est le sujet de cet article après tout), et l'outil communautaire
+   ignore Ctrl-C pendant l'écriture pour éviter d'aggraver les choses.
+2. La règle des 5 s est votre premier diagnostic. Bootloader qui quitte
+   tout seul après ~5 s = firmware intact, il passait juste. Bootloader
+   qui reste = update interrompue  / corrompue, il faut reflasher.
+   (stuck_bootloader(), bin/arctis-omni:1460-1477
+   (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1460)
+   attend 6 s avant de conclure.)
+3. GG seul ne suffit pas sous Linux : le firmware du Nova Pro Wireless
+   n'est distribué que dans l'installateur Windows GG (~400 Mo), pas sur
+   LVFS, et le plugin fwupd steelseries ne couvre pas ce modèle. La
+   chaîne Linux complète = extraire le firmware de GG (7z) + flasher via
+   hidraw.
+4. Gardez le firmware extrait en cache.
+   ~/.cache/arctis-omni/gg-125.0.0/firmware/272110309/ (~2 Mo ; ~22 Mo
+   pour tout le cache GG) permet une recovery offline : la fonction
+   recover() lit sa version dans le cache d'abord et ne télécharge que
+   si le cache est vide (bin/arctis-omni:1567-1581
+   (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni#L1567)).
+   Ne nettoyez pas ce cache si vous voulez pouvoir réparer sans
+   connexion.
+5. Piège LD_LIBRARY_PATH / 7z cassé dans certains environnements
+   embarqués : si l'extraction du firmware échoue bizarrement, relancez
+   avec env -u LD_LIBRARY_PATH ….
+6. usbmon texte tronque les payloads à 32 octets : l'en-tête 06 A1 addr
+   len crc (12 B) est complet, mais pour vérifier les CRC il faut les
+   recalculer depuis le .hex — d'où la vérification 349/349 contre le
+   fichier source.
+7. Les feature reports passent par EP0 (SET_REPORT contrôle, 21 09 0306
+   … 1024), pas par l'interrupt OUT : ne cherchez pas les blocs dans
+   Io:/Bo:, ils sont dans Co:.
+8. Filtrez les événements 0x07 quand vous lisez les réponses sur le même
+   fd : la paire (report ID, commande) identifie la vraie réponse.
+9. Deux 0xB0 différents : fige le bootloader (mode boot) vs requête de
+   statut (mode app). Toujours raisonner en fonction du PID courant.
+
+
+Références
+----------
+
+1. LDCanetti, arctis-omni-linux v0.4.0 (code de référence du flash et de
+   la recovery) : arctis-omni-linux
+   (https://github.com/LDCanetti/arctis-omni-linux) — bin/arctis-omni
+   (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/bin/arctis-omni)
+   (NPW_BOOT_PIDS L1061, HidLink.feature() L1120-1122, parse_intel_hex()
+   L1155-1188, npw_flash_dsp() L1221-1256, check_mcu_reply() L1258-1260,
+   npw_flash_mcu() L1263-1307, npw_flash_qcc() L1310-1371,
+   stuck_bootloader() L1460-1477, recover() L1567-1581), README.md
+   (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/README.md)
+   (protocole mode normal L160-185, bootloader/recovery L231-238),
+   udev/70-arctis-nova-pro-omni.rules
+   (https://github.com/LDCanetti/arctis-omni-linux/blob/v0.4.0/udev/70-arctis-nova-pro-omni.rules).
+2. dfanara, Arctis-on-Linux (premier reverse public : 5 interfaces,
+   interface 4 HID, endpoints 0x84/0x04, paquets 64 B, ChatMix 06 49 01,
+   événement 07 45) : Arctis-on-Linux
+   (https://github.com/dfanara/Arctis-on-Linux)
+3. elegos, Linux-Arctis-Manager (DSL, D-Bus, PIDs app/bootloader,
+   transports HID_IO/HID_FEATURE) : Linux-Arctis-Manager
+   (https://github.com/elegos/Linux-Arctis-Manager) — DEVICE_DSL.md
+   (https://github.com/elegos/Linux-Arctis-Manager/blob/develop/docs/DEVICE_DSL.md),
+   ARCHITECTURE.md
+   (https://github.com/elegos/Linux-Arctis-Manager/blob/develop/docs/ARCHITECTURE.md),
+   device_compatibility.md
+   (https://github.com/elegos/Linux-Arctis-Manager/blob/develop/docs/device_compatibility.md)
+4. loteran, Arctis-Sound-Manager (pilotage PipeWire) :
+   https://github.com/loteran/Arctis-Sound-Manager
+   (https://github.com/loteran/Arctis-Sound-Manager)
+5. Sapd, HeadsetControl (+ PR #584, support Nova Pro Wireless) :
+   https://github.com/Sapd/HeadsetControl
+   (https://github.com/Sapd/HeadsetControl)
+6. fwupd, plugin SteelSeries (quirk paires app/bootloader Fizz,
+   fu-steelseries-fizz-hid.c) :
+   https://github.com/fwupd/fwupd/tree/main/plugins/steelseries
+   (https://github.com/fwupd/fwupd/tree/main/plugins/steelseries) —
+   https://github.com/fwupd/fwupd/blob/main/plugins/steelseries/steelseries.quirk
+   (https://github.com/fwupd/fwupd/blob/main/plugins/steelseries/steelseries.quirk)
+7. fwupd, discussion #10308 « Decompiled code from official SteelSeries
+   update utility tool » (chunks + CRC) :
+   https://github.com/fwupd/fwupd/discussions/10308
+   (https://github.com/fwupd/fwupd/discussions/10308)
+8. SteelSeries, API de mise à jour GG :
+   https://steelseries.com/api/v2/releases/gg/check-version
+   (https://steelseries.com/api/v2/releases/gg/check-version) ;
+   installateurs sur
+   https://….steelseriescdn.com/SteelSeriesGG<x.y.z>Setup.exe ;
+   firmwares embarqués dans apps/engine/firmware/<(VID<<16)|PID en
+   décimal>/ ; page GG : https://steelseries.com/gg
+   (https://steelseries.com/gg)
+9. LVFS / fwupd (pourquoi ce modèle n'y est pas) :
+   https://lvfs.readthedocs.io/ (https://lvfs.readthedocs.io/) —
+   https://fwupd.org/ (https://fwupd.org/)
+10. Spécification USB HID (SET_REPORT / Feature reports sur le pipe de
+    contrôle) : https://www.usb.org/hid (https://www.usb.org/hid)
+
+Article rédigé le 10 décembre 2026, à partir de la capture usbmon de la
+récupération (32 944 lignes, bus 1) et de l'analyse bloc par bloc qui
+l'accompagne. Contenu défensif : réparation de mon propre matériel.
+
+Cet article a été en partie écrit avec l'aide de l'IA. Il était tard et
+j'étais fatigué mais heureux d'avoir enfin un casque fonctionnel.

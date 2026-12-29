@@ -33,7 +33,7 @@ l'interconnexion de systèmes ouverts.
     --- code mermaid ---
     timeline
     	title Évolution vers la norme ISO 7498
-    
+
     	1977: Lancement officiel du projet OSI par l'ISO
     	1978: Présentation de la première version de l'OSI, avec un modèle par couche.
     	1984: Publication de la norme ISO 7498, établissant le modèle OSI en tant que référence internationale.
@@ -61,7 +61,7 @@ l'interconnexion de systèmes ouverts.
                 C e2@-..-> D
                 E e3@-..-> F
         end
-      
+
       e1@{ animate: true }
       e2@{ animate: true }
       e3@{ animate: true }

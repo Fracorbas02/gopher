@@ -94,10 +94,10 @@ Les tests qui font 90 % du travail
     --- code bash ---
     # Tous les .conf — attention : -name matche sur le basename, pas le chemin complet
     find /etc -name "*.conf"
-    
+
     # Insensible à la casse : matche .conf, .CONF, .Conf...
     find /etc -iname "*.conf"
-    
+
     # Pour matcher sur le chemin COMPLET : -path (et son jumeau insensible -ipath)
     find /etc -path "*ssh*config*"
 
@@ -152,10 +152,10 @@ Ici aussi le préfixe +/- change tout :
     --- code bash ---
     # Modifié il y a PLUS de 30 jours (donc : vieux)
     find /var/log -type f -mtime +30
-    
+
     # Modifié il y a MOINS de 60 minutes (donc : frais)
     find /var/log -type f -mmin -60
-    
+
     # Modifié il y a EXACTEMENT 3 jours — Utile lors de compromission et que l'on recherche des traces très précises
     find /var/log -type f -mtime 3
 
@@ -194,7 +194,7 @@ pour "ce qui a changé depuis ma dernière intervention" :
     --- code bash ---
     # Limite la profondeur à 1 : le contenu direct de /etc, sans descendre
     find /etc -maxdepth 1 -type f
-    
+
     # mindepth 1 exclut le point de départ lui-même, c' le combo classique pour exclure "."
     find . -mindepth 1 -maxdepth 1 -type d
 
@@ -315,19 +315,19 @@ que -o, comme && est plus prioritaire que ||).
     --- code bash ---
     # ET implicite : les fichiers .conf de plus de 10 Kio
     find /etc -type f -name "*.conf" -size +10k
-    
+
     # OU explicite : sockets OU FIFO
     find /var -type s -o -type p
-    
+
     # Le piège classique : « les .conf OU .cnf de plus de 10k »
     # FAUX — le -a implicite lie "name .conf" au reste, le -o ne porte que sur le premier test
     find /etc -name "*.conf" -o -name "*.cnf" -size +10k
     # CORRECT
     find /etc \( -name "*.conf" -o -name "*.cnf" \) -size +10k
-    
+
     # NÉGATION : les répertoires qui ne s'appellent pas .git
     find . -type d ! -name ".git"
-    
+
     # Un schéma courant : exclure une branche entière de l'arborescence
     find /var/www \( -name node_modules -o -name .git \) -prune -o -type f -name "*.conf" -print
 
@@ -376,10 +376,10 @@ fichier contient lui-même un saut de ligne (rarissime) ou un espace
     --- code bash ---
     # ⚠️ fragile : casse sur "rapport final.txt"
     find . -name "*.log" | xargs grep -l ERROR
-    
+
     # Robuste : le séparateur devient le caractère nul, impossible dans un nom de fichier
     find . -name "*.log" -print0 | xargs -0 grep -l ERROR
-    
+
     # Parallélisé : 4 grep concurrents
     find . -name "*.log" -print0 | xargs -0 -P4 -n 50 grep -l ERROR
 
@@ -400,10 +400,10 @@ d'un projet
     --- code bash ---
     # Version naïve : un wc par fichier, pas de total
     find ./src/javascript -type f -name '*.js' -exec wc -l {} \;
-    
+
     # Avec + : un seul appel à wc, qui rend son total
     find ./src/javascript -type f -name '*.js' -exec wc -l {} +
-    
+
     # Et pour tout le repo, en excluant node_modules
     find . -name node_modules -prune -o -type f -name '*.js' -print0 | xargs -0 wc -l
 
@@ -432,25 +432,25 @@ Recettes prêtes à l'emploi
     --- code bash ---
     # Purger les archives de plus de 90 jours (⚠️ destructif : tester d'abord avec -ls)
     find /var/log -type f -name "*.gz" -mtime +90 -delete
-    
+
     # Les fichiers de plus de 100 Mio, triés par taille décroissante
     find /var -type f -size +100M -printf '%s\t%p\n' | sort -rn | head
     #   %s = taille en octets, %p = chemin — sort -rn trie numériquement
-    
+
     # Les répertoires vides, à la racine d'un projet (sans descendre dans node_modules)
     find . -name node_modules -prune -o -type d -empty -print
-    
+
     # Tout ce qui ne m'appartient pas dans mon home
     find ~ ! -user "$USER" -ls 2>/dev/null
-    
+
     # Fichiers modifiés depuis le dernier backup (repère temporel par fichier)
     find /etc -type f -newer /var/backups/etc.last
-    
+
     # Les liens symboliques cassés
     find /etc -xtype l
     #   -xtype est le test « le type de la CIBLE » : sur un lien, c'est le type
     #   du fichier pointé. Combiné à -type l, ça matche les liens dont la cible n'existe pas.
-    
+
     # Exécuter une commande dans chaque répertoire matché (ici : droits d'un serveur web)
     find /var/www -type d -execdir chmod 755 {} \;
     find /var/www -type f -execdir chmod 644 {} \;

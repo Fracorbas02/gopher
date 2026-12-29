@@ -42,7 +42,7 @@ Quatre types d'enregistrements couverts dans la room :
     --- code text ---
     Server:         127.0.0.53
     Address:        127.0.0.53#53
-    
+
     Non-authoritative answer:
     Name:   www.example.com
     Address: 93.184.215.14
@@ -230,7 +230,7 @@ MTA). Port TCP 25 par défaut.
     From: user@client.thm
     To: strategos@server.thm
     Subject: Telnet email
-    
+
     Hello. I am using telnet to send you an email!
     .
     250 OK id=1sMrpq-0001Ah-UT
@@ -324,7 +324,7 @@ Une fois le canal TLS établi, la séquence POP3 est identique :
     Envelope-to: linda@server.thm
     ...
     Subject: Your Flag
-    
+
     Hello!
     Here's your flag:
     THM{TELNET_RETR_EMAIL}

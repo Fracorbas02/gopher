@@ -163,7 +163,7 @@ et ajoutez les si jamais :
     ls -la ~/Téléchargements
     -rwxr-xr-x 1 vous vous  12M 27 août   2024 micro
     #  ^ vérifiez surtout ce X là
-    # Si jamais vous n'avez pas les droits en exécution dessus : 
+    # Si jamais vous n'avez pas les droits en exécution dessus :
     chmod 750 ~/Téléchargements/micro
 
 

@@ -18,7 +18,7 @@ l'app).
     --- code sh ---
     # STT : whisper.cpp (ggml), sert POST /inference
     whisper-server --host 127.0.0.1 --port 8178 -m ~/models/stt/Q4_K_M.gguf -ngl 99
-    
+
     # TTS : llama-server + modèle de synthèse, sert POST /v1/audio/speech (et POST /tts sur les builds récents)
     llama-server -m ~/models/tts/voxtral-4b-tts-q4_k.gguf \
       --host 127.0.0.1 --port 9932 -ngl 99 --jinja -fa on
@@ -54,7 +54,7 @@ sinon extra_args = ["--mmproj", "..."].
     hf download ggml-org/Voxtral-Mini-4B-Realtime-2602-GGUF \
       Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf mmproj-Voxtral-Mini-4B-Realtime-2602-BF16.gguf \
       --local-dir ~/models/stt/
-    
+
     llama-server -m ~/models/stt/Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf \
       --mmproj ~/models/stt/mmproj-Voxtral-Mini-4B-Realtime-2602-BF16.gguf \
       --host 127.0.0.1 --port 8178 -ngl 99 --jinja --ctx-size 8192

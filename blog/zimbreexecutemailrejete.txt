@@ -316,10 +316,10 @@ Désactiver le service logger pour que swatchdog ne démarre plus :
     --- code bash ---
     # Retirer logger des services activés
     su - zimbra -c 'zmprov -l ms $(zmhostname) -zimbraServiceEnabled logger'
-    
+
     # Arrêter le service immédiatement
     su - zimbra -c 'zmloggerctl stop'
-    
+
     # Vérifier que swatchdog ne tourne plus
     pgrep -af 'zmswatch|swatchdog'
     # Ne doit rien renvoyer, ou uniquement le swatchdog du logger (logswatchrc)

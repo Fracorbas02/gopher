@@ -40,7 +40,7 @@ base PostgreSQL :
           DATABASE_URL: postgresql://app:secret@db:5432/app
         depends_on:
           - db
-    
+
       db:
         image: postgres:16-alpine
         environment:
@@ -49,7 +49,7 @@ base PostgreSQL :
           POSTGRES_DB: app
         volumes:
           - db-data:/var/lib/postgresql/data
-    
+
     volumes:
       db-data:
 
@@ -114,7 +114,7 @@ partir d'un Dockerfile local :
     services:
       cache:
         image: redis:7-alpine
-    
+
       app:
         build:
           context: .
@@ -152,12 +152,12 @@ Trois formes équivalentes :
     environment:
       DATABASE_URL: postgresql://app:secret@db:5432/app
       LOG_LEVEL: info
-    
+
     # Ou en liste
     environment:
       - DATABASE_URL=postgresql://app:secret@db:5432/app
       - LOG_LEVEL=info
-    
+
     # Ou depuis un fichier
     env_file:
       - .env.app
@@ -276,18 +276,18 @@ service qu'à ceux dont il a besoin :
         image: traefik:v3
         networks:
           - frontend
-    
+
       app:
         build: .
         networks:
           - frontend
           - backend
-    
+
       db:
         image: postgres:16-alpine
         networks:
           - backend
-    
+
     networks:
       frontend:
       backend:
@@ -348,10 +348,10 @@ ou des composants nécessaires en développement seulement :
     services:
       app:
         build: .
-    
+
       db:
         image: postgres:16-alpine
-    
+
       adminer:
         image: adminer
         ports:
@@ -405,26 +405,26 @@ Cycle de vie : commandes principales
     --- code bash ---
     # Démarrer la stack (construit les images si nécessaire)
     docker compose up -d
-    
+
     # Reconstruire avant de démarrer
     docker compose up -d --build
-    
+
     # Voir l'état des services
     docker compose ps
-    
+
     # Suivre les logs (option -f) de tous les services ou d'un seul
     docker compose logs -f
     docker compose logs -f app
-    
+
     # Exécuter une commande dans un service en cours
     docker compose exec app bash
-    
+
     # Exécuter une commande dans un nouveau conteneur (utile pour les tâches one-shot)
     docker compose run --rm app python manage.py migrate
-    
+
     # Arrêter la stack (conserve les volumes nommés)
     docker compose down
-    
+
     # Tout supprimer, y compris les volumes
     docker compose down -v
 
@@ -464,7 +464,7 @@ Flask, peu importe) avec PostgreSQL et Redis :
           cache:
             condition: service_started
         restart: unless-stopped
-    
+
       db:
         image: postgres:16-alpine
         environment:
@@ -479,13 +479,13 @@ Flask, peu importe) avec PostgreSQL et Redis :
           timeout: 5s
           retries: 5
         restart: unless-stopped
-    
+
       cache:
         image: redis:7-alpine
         volumes:
           - cache-data:/data
         restart: unless-stopped
-    
+
     volumes:
       db-data:
       cache-data:
@@ -516,7 +516,7 @@ Surcharge pour le développement, dans compose.override.yaml :
         environment:
           LOG_LEVEL: debug
         command: uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-    
+
       adminer:
         image: adminer
         ports:

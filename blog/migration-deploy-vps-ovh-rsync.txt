@@ -126,12 +126,12 @@ la clé + la forced command suffisent). Un seul job :
 
     --- code yaml ---
     name: Build & Deploy to VPS OVH
-    
+
     on:
       push:
         branches: [main]
       workflow_dispatch:
-    
+
     jobs:
       deploy:
         name: Build & Deploy to VPS

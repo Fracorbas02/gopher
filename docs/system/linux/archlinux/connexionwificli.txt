@@ -27,7 +27,7 @@ comme suit :
     --- code bash ---
     [Match]
     Name=wlan0 # Mettre ici le nom de votre interface réseau wifi
-    
+
     [Network]
     DHCP=yes # Récupération de l'adresse par DHCP
 
@@ -52,16 +52,16 @@ de les afficher, il faut que l'on utilise :
 On va alors retrouver un affichage comme celui-ci :
 
     --- code bash ---
-    [iwd]# station wlan0 get-networks 
-                                   Available networks                              
+    [iwd]# station wlan0 get-networks
+                                   Available networks
     --------------------------------------------------------------------------------
           Network name                      Security            Signal
     --------------------------------------------------------------------------------
-      >   WIFI0_SSID                        psk                 ****    
-          WIFI1_SSID                        psk                 ****    
-          WIFI2_SSID                        psk                 ****    
-          WIFI3_SSID                        psk                 ****    
-    
+      >   WIFI0_SSID                        psk                 ****
+          WIFI1_SSID                        psk                 ****
+          WIFI2_SSID                        psk                 ****
+          WIFI3_SSID                        psk                 ****
+
 
 
 Une fois que l'on a ces éléments, on doit choisir le SSID et rentrer le
@@ -80,13 +80,13 @@ message, mais on peut afficher notre état en faisant :
 
 
     --- code ---
-    [iwd]# station wlan0 show 
+    [iwd]# station wlan0 show
                                      Station: wlan0                               *
     --------------------------------------------------------------------------------
-      Settable  Property              Value                                          
+      Settable  Property              Value
     --------------------------------------------------------------------------------
-                Scanning              no                                               
-                State                 connected      
+                Scanning              no
+                State                 connected
 
 On voit donc que je suis connecté au réseau.
 

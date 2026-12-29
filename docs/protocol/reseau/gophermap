@@ -3,8 +3,6 @@
 Documentation sur les protocoles réseaux avancés et intermédiaires
 0le triple Handshake TCP	/docs/protocol/reseau/echangesynack.txt
 
-0Le protocole TLS	/docs/protocol/reseau/protocole_tls.txt
-
 0Le protocole MPLS	/docs/protocol/reseau/protocole_mpls.txt
 I  [image] Réseau MPLS LER LSR	/docs/protocol/reseau/images/protocole_mpls/nuagempls_ler_lsr.drawio.svg
 I  [image] Réseau opérateur MPLS	/docs/protocol/reseau/images/protocole_mpls/mpls-cisco-routeur-p-pe-ce.png
